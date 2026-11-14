@@ -76,13 +76,13 @@ async function reconnectRoom(tabId) {
 }
 
 async function checkShieldSetup() {
-  const [platform, session, rules] = await Promise.all([
-    chrome.runtime.getPlatformInfo(), getSession(), chrome.declarativeNetRequest.getSessionRules(),
+  const [platform, network] = await Promise.all([
+    chrome.runtime.getPlatformInfo(), getVerifiedNetworkStatus(),
   ]);
   const desktop = platform.os === 'mac' || platform.os === 'win' ? await probeDesktopHelper() : 'unsupported';
   return {
     version: chrome.runtime.getManifest().version,
-    webActive: !!session && Date.now() < session.expiresAt && rules.some(rule => rule.action.type === 'block'),
+    webActive: !!network, networkRules: network?.networkRules ?? 0,
     desktop, platform: platform.os,
   };
 }

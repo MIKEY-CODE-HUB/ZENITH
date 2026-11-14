@@ -30,7 +30,7 @@ public final class ShieldService extends AccessibilityService {
         String app = event.getPackageName().toString();
         if (app.equals(launcher) || app.equals(dialer)) return;
         ShieldState state = ShieldState.INSTANCE;
-        if (!state.hasPolicy()) return;
+        if (!state.detectsForeground()) return;
         String label = app;
         try {
             PackageManager packages = getPackageManager();
@@ -48,12 +48,12 @@ public final class ShieldService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
-        ShieldState.INSTANCE.stop("Android protection was interrupted. Reopen Shield from the focus room.");
+        ShieldState.INSTANCE.disableAppReturn();
     }
 
     @Override
     public void onDestroy() {
-        ShieldState.INSTANCE.stop("Android protection stopped.");
+        ShieldState.INSTANCE.disableAppReturn();
         super.onDestroy();
     }
 }

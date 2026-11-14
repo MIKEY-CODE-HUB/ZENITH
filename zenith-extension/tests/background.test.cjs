@@ -41,6 +41,7 @@ function createExtension({ mac = false, platform = mac ? 'mac' : 'linux', canRea
   let rules = [];
   let updateCount = 0;
   let updateFails = false;
+  let skipInstallation = false;
   let unavailable = false;
   let now = 100_000;
   const chrome = {
@@ -56,7 +57,7 @@ function createExtension({ mac = false, platform = mac ? 'mac' : 'linux', canRea
       getSessionRules: async () => rules,
       updateSessionRules: async ({ addRules }) => {
         if (updateFails && addRules.length) throw Error('invalid rule');
-        rules = addRules;
+        rules = skipInstallation ? [] : addRules;
         updateCount++;
       },
     },
@@ -65,12 +66,13 @@ function createExtension({ mac = false, platform = mac ? 'mac' : 'linux', canRea
       clear: async (name) => alarms.delete(name),
       onAlarm: event('alarm'),
     },
-    runtime: { onMessage: event('message'), getURL: name => new URL(name, popupUrl).href, getManifest: () => ({ version: '10.6.0' }),
+    runtime: { onMessage: event('message'), onMessageExternal: event('external'), getURL: name => new URL(name, popupUrl).href, getManifest: () => ({ version: '10.7.0' }),
       connectNative: () => port, getPlatformInfo: async () => ({ os: platform }) },
     scripting: { executeScript: async (script) => { injected.push(script); } },
     tabs: {
       onActivated: event('activation'), onRemoved: event('removed'),
       get: async (id) => openTabs.get(id),
+      query: async () => [...openTabs.values()],
       update: async (id, data) => Object.assign(openTabs.get(id), data),
       sendMessage: async (id, message) => messages.push({ id, ...message }),
     },
@@ -104,10 +106,12 @@ function createExtension({ mac = false, platform = mac ? 'mac' : 'linux', canRea
     },
     get rules() { return rules; }, get updateCount() { return updateCount; },
     failRuleUpdates: () => { updateFails = true; },
+    skipRuleInstall: () => { skipInstallation = true; },
+    removeRules: () => { rules = []; },
     goOffline: () => { unavailable = true; },
     advance: (ms) => { now += ms; },
-    send: (message = activation, source = sender) => new Promise((resolve) => {
-      const listener = listeners.get('message');
+    send: (message = activation, source = sender, channel = 'message') => new Promise((resolve) => {
+      const listener = listeners.get(channel);
       if (!listener({ expiresAt: now + 60_000, ...message }, source, resolve)) resolve(null);
     }),
     async emit(name, detail) {
@@ -321,7 +325,7 @@ test('setup check reports the extension and the Mac helper independently while o
   assert.equal((await browser.send(request)).desktop, 'unsupported');
   const mac = createExtension({ mac: true, canReadForeground: false });
   const result = await mac.send(request);
-  assert.equal(result.version, '10.6.0');
+  assert.equal(result.version, '10.7.0');
   assert.equal(result.webActive, false);
   assert.equal(result.desktop, 'permission_required');
   assert.equal(mac.disconnected, true);
@@ -354,4 +358,41 @@ test('Windows starts and verifies the native helper on the same Chrome protocol'
   assert.ok(policy.coreBlockedApps.includes('Roblox'));
   ext.nativeMessage({ type: 'active', sessionId: activation.focusSessionId });
   assert.equal(ext.messages.at(-1).platform, 'win');
+});
+
+test('direct room activation verifies sender, installs network rules and clears already open distractions', async () => {
+  const ext = createExtension();
+  ext.status.mode = 'BLOCK';
+  ext.openTabs.get(2).url = instagram;
+  ext.openTabs.set(3, { id: 3, url: github, active: false });
+  ext.openTabs.set(4, { id: 4, url: 'https://blocked.test', active: false });
+
+  assert.equal(await ext.send(activation, { ...sender, url: 'https://other.test/focus/session-room' }, 'external'), null);
+  assert.equal((await ext.send(activation, sender, 'external')).active, true);
+  assert.equal(ext.openTabs.get(2).url, 'chrome-extension://extension-id/blocked.html');
+  assert.equal(ext.openTabs.get(3).url, github);
+  assert.equal(ext.openTabs.get(4).url, 'chrome-extension://extension-id/blocked.html');
+  const networkStatus = { type: 'ZENITH_NETWORK_STATUS' };
+  assert.equal((await ext.send(networkStatus, { url: popupUrl })).networkRules, ext.rules.length);
+
+  ext.removeRules();
+  assert.equal(await ext.send(networkStatus, { url: popupUrl }), null);
+  await ext.emit('alarm', { name: 'zenith-shield-status' });
+  assert.ok((await ext.send(networkStatus, { url: popupUrl })).networkRules > 0);
+  assert.equal(await ext.send(networkStatus, sender, 'external'), null);
+
+  const stop = { type: 'ZENITH_ROOM_ENDED', focusSessionId: activation.focusSessionId };
+  await ext.send(stop, { ...sender, tab: { id: 2 } }, 'external');
+  assert.ok(ext.rules.length > 0);
+  await ext.send(stop, sender, 'external');
+  assert.equal(ext.rules.length, 0);
+});
+
+test('activation rejects a Chrome result that did not actually install the policy', async () => {
+  const ext = createExtension();
+  ext.skipRuleInstall();
+  const activationResult = await ext.send();
+  assert.equal(activationResult.active, false);
+  assert.equal(activationResult.reason, 'rules_rejected');
+  assert.equal(ext.alarms.size, 0);
 });

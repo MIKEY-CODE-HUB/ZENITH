@@ -153,6 +153,14 @@ async function applyRules(session) {
   await chrome.declarativeNetRequest.updateSessionRules({
     removeRuleIds: current.map((rule) => rule.id), addRules: rules,
   });
+  if (session && !hasNetworkRules(rules, await chrome.declarativeNetRequest.getSessionRules())) {
+    throw new Error('Chrome did not install the complete Shield network policy.');
+  }
+}
+
+function hasNetworkRules(expected, installed) {
+  return installed.length === expected.length && expected.every(rule =>
+    installed.some(actual => actual.id === rule.id && actual.action.type === rule.action.type));
 }
 
 async function notifyRoom(session, message) {
@@ -206,11 +214,13 @@ async function reconcile() {
 
   const policy = verifiedPolicy(status);
   void syncDesktopProtection(session, status).catch(reportError);
-  if (JSON.stringify(policy) === JSON.stringify({ mode: session.mode, allowed: session.allowed, blocked: session.blocked })) return;
   const updated = { ...session, ...policy };
+  const changed = JSON.stringify(policy) !== JSON.stringify({ mode: session.mode, allowed: session.allowed, blocked: session.blocked });
+  if (!changed && hasNetworkRules(buildRules(updated), await chrome.declarativeNetRequest.getSessionRules())) return;
   try {
     await applyRules(updated);
     await chrome.storage.session.set({ shield: updated });
+    await replaceOpenBlockedTabs(updated);
     console.info('shield.rules_refreshed');
   } catch (error) {
     await deactivate();
@@ -225,6 +235,22 @@ function isBlockedNavigation(target, session) {
   if (matches(host, TIER_1_ALWAYS_BLOCKED)) return true;
   if (matches(host, TIER_2_ALWAYS_ALLOWED) || matches(host, session.allowed)) return false;
   return matches(host, session.blocked) || session.mode === 'STRICT';
+}
+
+async function replaceBlockedTab(tabId, target, session) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab || Date.now() >= session.expiresAt || !sameRoom(tab.pendingUrl || tab.url, target)) return;
+  await chrome.tabs.update(tabId, { url: chrome.runtime.getURL('blocked.html') }).catch(reportError);
+}
+
+async function replaceOpenBlockedTabs(session) {
+  const tabs = await chrome.tabs.query({});
+  await Promise.all(tabs.map(tab => {
+    const target = parseUrl(tab.pendingUrl || tab.url);
+    if (tab.id !== session.tabId && isBlockedNavigation(target, session)) {
+      return replaceBlockedTab(tab.id, target, session);
+    }
+  }));
 }
 
 async function focusRoom(session) {
@@ -253,10 +279,8 @@ async function enforceForeground(tabId, url, navigationFailed = false) {
   } else {
     await focusRoom(session);
     if (!navigationFailed) {
-      const [live, blockedTab] = await Promise.all([getSession(), chrome.tabs.get(tabId).catch(() => null)]);
-      if (live?.id === session.id && Date.now() < live.expiresAt && sameRoom(blockedTab?.pendingUrl || blockedTab?.url, target)) {
-        await chrome.tabs.update(tabId, { url: chrome.runtime.getURL('blocked.html') }).catch(reportError);
-      }
+      const live = await getSession();
+      if (live?.id === session.id) await replaceBlockedTab(tabId, target, live);
     }
   }
   const now = Date.now();
@@ -266,10 +290,32 @@ async function enforceForeground(tabId, url, navigationFailed = false) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.url === chrome.runtime.getURL('popup.html') && message?.type === 'ZENITH_NETWORK_STATUS') {
+    void getVerifiedNetworkStatus().then(respond, () => respond(null));
+    return true;
+  }
   if (sender.url === chrome.runtime.getURL('popup.html') && message?.type === 'ZENITH_RECONNECT_ROOM') {
     void reconnectRoom(message.tabId).then(respond, () => respond({ ok: false }));
     return true;
   }
+  return handleRoomMessage(message, sender, respond);
+});
+
+chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
+  if (!['ZENITH_BLOCKER_ACTIVATE', 'ZENITH_ROOM_ENDED'].includes(message?.type)) return false;
+  return handleRoomMessage(message, sender, respond);
+});
+
+async function getVerifiedNetworkStatus() {
+  const session = await getSession();
+  if (!session || Date.now() >= session.expiresAt) return null;
+  const rules = await chrome.declarativeNetRequest.getSessionRules();
+  return hasNetworkRules(buildRules(session), rules)
+    ? { tabId: session.tabId, mode: session.mode, networkRules: rules.length }
+    : null;
+}
+
+function handleRoomMessage(message, sender, respond) {
   if (!message || typeof message.type !== 'string') return false;
   const senderUrl = parseUrl(sender.url);
   if (!senderUrl || !trustedOrigins.has(senderUrl.origin) || !Number.isInteger(sender.tab?.id) || sender.frameId !== 0) return false;
@@ -281,7 +327,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   serialize(async () => {
     const current = await getSession();
     const sameOrigin = current && new URL(current.url).origin === senderUrl.origin;
-    if (message.type === 'ZENITH_ROOM_ENDED' && sameOrigin && current.id === message.focusSessionId) {
+    if (message.type === 'ZENITH_ROOM_ENDED' && sameOrigin && sender.tab.id === current.tabId && current.id === message.focusSessionId) {
       await deactivate();
       return { active: false };
     }
@@ -327,6 +373,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       await deactivate().catch(reportError);
       return { active: false, reason: 'rules_rejected' };
     }
+    await replaceOpenBlockedTabs(session).catch(reportError);
     console.info('shield.activated', session.mode);
     void syncDesktopProtection(session, status).catch(reportError);
     return { active: true };
@@ -335,7 +382,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     respond({ active: false, reason: 'extension_error' });
   });
   return true;
-});
+}
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === expiryAlarm) void serialize(reconcileExpiry);

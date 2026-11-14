@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 
 type DesktopSetup = 'ready' | 'permission_required' | 'setup_needed' | 'unsupported' | 'not_mac';
-type SetupResult = { version: string; desktop: DesktopSetup; webActive: boolean; platform?: string };
+type SetupResult = { version: string; desktop: DesktopSetup; webActive: boolean; networkRules?: number; platform?: string };
 
 function desktopMessage(result: SetupResult) {
   const platform = result.platform === 'win' ? 'Windows' : 'Mac';
@@ -33,7 +33,7 @@ export function ShieldSetup() {
       window.clearTimeout(request.current.timeout);
       request.current = null;
       setChecking(false);
-      setFeedback(`Chrome extension ${result.version} connected. Website protection is ${result.webActive ? 'active' : 'on standby'}. ${desktopMessage(result)}`);
+      setFeedback(`Chrome extension ${result.version} connected. Website protection is ${result.webActive ? `active${result.networkRules ? ` with ${result.networkRules} network rules` : ''}` : 'on standby'}. ${desktopMessage(result)}`);
     };
     window.addEventListener('message', onStatus);
     return () => {
@@ -49,7 +49,7 @@ export function ShieldSetup() {
     const timeout = window.setTimeout(() => {
       request.current = null;
       setChecking(false);
-      setFeedback('No reply from Shield. Update the Chrome extension to 10.6.0, then reload this Zenith tab.');
+      setFeedback('No reply from Shield. Update the Chrome extension to 10.7.0, then reload this Zenith tab.');
     }, 5000);
     request.current = { id, timeout };
     window.postMessage({ type: 'ZENITH_CHECK_SETUP', requestId: id }, window.location.origin);
@@ -76,7 +76,7 @@ export function ShieldSetup() {
       </ol>
       <div id="android-shield" className="scroll-mt-24 rounded-lg border border-white/10 p-4">
         <h3 className="font-medium">Android app protection</h3>
-        <p className="mt-2 text-sm leading-relaxed text-zinc-300">Requires Android 11 or later. Install the preview APK, then open a protected focus room in Android Chrome and select <strong>Protect Android apps</strong>. The companion guides you through Accessibility permission and activates on your confirmation.</p>
+        <p className="mt-2 text-sm leading-relaxed text-zinc-300">Requires Android 11 or later. Install the preview APK, then open a protected focus room in Android Chrome and select <strong>Protect Android apps</strong>. Choose Disconnect listed apps and approve Android’s VPN prompt for network blocking. Enable Accessibility if you also want Shield to send you Home when a blocked app opens.</p>
         <a href="/zenith-shield-android-preview.apk" download className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-emerald-200 underline underline-offset-4">
           <Download aria-hidden="true" size={16} /> Download Android preview APK
         </a>

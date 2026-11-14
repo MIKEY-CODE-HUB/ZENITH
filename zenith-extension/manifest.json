@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Zenith Shield",
-  "version": "10.6.0",
+  "version": "10.7.0",
   "minimum_chrome_version": "120",
   "description": "Blocks requests to distracting websites during protected Zenith focus sessions.",
   "permissions": [
@@ -46,5 +46,14 @@
     "default_popup": "popup.html",
     "default_title": "Zenith Shield"
   },
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1KmIhrlTf4FNxenDBc4FkNqXf2QpErc0pBQEJONr9zrDGCZkAZGdMNuzU+skjMW2qMwxuRH+XrGwfWJsvKPo0g9NQkPyhkt8/mcQfk0lYBR2w2prr2qeQ824JNViOlmbaKGM6giWWYzY4cv025x0/Oj5HdLB4UP15QIAIctfOeF1U3904xtpN13qvia06DsXXlobNfaaSyWkrU9ncqNxYD8LhzrEdPWWuevpPWSNU84oabj7Z2Jbk38ujlqFtX9LnaSgrKoVfDaaED5cEHg3NyWGng7YUp3/Wmv1k7ZxIVqIDv08XVidPq+N1K2Ss5vXNWu+M6iX0IzeOEJ66dEZswIDAQAB"
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1KmIhrlTf4FNxenDBc4FkNqXf2QpErc0pBQEJONr9zrDGCZkAZGdMNuzU+skjMW2qMwxuRH+XrGwfWJsvKPo0g9NQkPyhkt8/mcQfk0lYBR2w2prr2qeQ824JNViOlmbaKGM6giWWYzY4cv025x0/Oj5HdLB4UP15QIAIctfOeF1U3904xtpN13qvia06DsXXlobNfaaSyWkrU9ncqNxYD8LhzrEdPWWuevpPWSNU84oabj7Z2Jbk38ujlqFtX9LnaSgrKoVfDaaED5cEHg3NyWGng7YUp3/Wmv1k7ZxIVqIDv08XVidPq+N1K2Ss5vXNWu+M6iX0IzeOEJ66dEZswIDAQAB",
+  "externally_connectable": {
+    "matches": [
+      "https://zenith-dusky-theta.vercel.app/*",
+      "https://zenith-git-fix-zenith-room-re-944e0c-mikey-sketch-hubs-projects.vercel.app/*",
+      "https://zenith-git-fix-zenith-launch-6c62e3-mikey-sketch-hubs-projects.vercel.app/*",
+      "http://localhost/*",
+      "http://127.0.0.1/*"
+    ]
+  }
 }

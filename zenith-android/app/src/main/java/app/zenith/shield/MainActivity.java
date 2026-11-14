@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.net.VpnService;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Settings;
@@ -20,10 +21,13 @@ import android.widget.TextView;
 
 public final class MainActivity extends Activity {
     private final ShieldState state = ShieldState.INSTANCE;
-    private final Runnable onShieldChange = this::renderStatus;
+    private final Runnable onShieldChange = this::onShieldChange;
     private TextView status;
     private CheckBox consent;
+    private CheckBox networkConsent;
     private Button start;
+    private static final int VPN_CONSENT = 101;
+    private boolean startNetworkAfterVerification;
     private ShieldSession pending;
     private String returnHost = ShieldSession.PRODUCTION;
 
@@ -54,17 +58,18 @@ public final class MainActivity extends Activity {
         consent.setOnCheckedChangeListener((button, checked) -> {
             getPreferences(MODE_PRIVATE).edit().putBoolean("consent", checked).apply();
             setup.setEnabled(checked);
-            if (!checked) state.stop("Android protection is off.");
+            if (!checked) state.disableAppReturn();
             renderStatus();
         });
-        start = button(body, "Protect this focus session", () -> {
-            if (pending == null || !serviceEnabled() || !consent.isChecked()) return;
-            state.start(pending);
-            pending = null;
-            renderStatus();
-        });
+        networkConsent = new CheckBox(this);
+        networkConsent.setText("Disconnect listed apps from the internet for this session");
+        body.addView(text("Network blocking uses a local Android VPN for listed apps. It discards those apps’ traffic on this phone and may replace another active VPN.", 16));
+        body.addView(networkConsent);
+        start = button(body, "Protect this focus session", this::protect);
+        networkConsent.setOnCheckedChangeListener((button, checked) -> renderStatus());
         button(body, "Stop Android protection", () -> {
             pending = null;
+            startNetworkAfterVerification = false;
             state.stop("Android protection is off.");
         });
         button(body, "Open Zenith", () -> {
@@ -114,6 +119,43 @@ public final class MainActivity extends Activity {
         super.onStop();
     }
 
+    private void protect() {
+        if (pending == null || SystemClock.elapsedRealtime() >= pending.deadline) return;
+        if (!networkConsent.isChecked()) {
+            if (serviceEnabled() && consent.isChecked()) begin(false);
+            return;
+        }
+        Intent permission = VpnService.prepare(this);
+        if (permission == null) begin(true);
+        else startActivityForResult(permission, VPN_CONSENT);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == VPN_CONSENT && resultCode == RESULT_OK) begin(true);
+    }
+
+    private void begin(boolean withVpn) {
+        if (pending == null || SystemClock.elapsedRealtime() >= pending.deadline) return;
+        startNetworkAfterVerification = withVpn;
+        state.start(pending, serviceEnabled() && consent.isChecked());
+        pending = null;
+        renderStatus();
+    }
+
+    private void onShieldChange() {
+        if (startNetworkAfterVerification && state.hasPolicy()) {
+            startNetworkAfterVerification = false;
+            try {
+                startForegroundService(new Intent(this, ShieldVpnService.class));
+            } catch (RuntimeException failure) {
+                state.setNetworkStatus("Android could not start network blocking.");
+            }
+        }
+        renderStatus();
+    }
+
     private boolean serviceEnabled() {
         AccessibilityManager manager = getSystemService(AccessibilityManager.class);
         ComponentName component = new ComponentName(this, ShieldService.class);
@@ -126,8 +168,8 @@ public final class MainActivity extends Activity {
     private void renderStatus() {
         boolean enabled = serviceEnabled();
         boolean valid = pending != null && SystemClock.elapsedRealtime() < pending.deadline;
-        start.setEnabled(valid && enabled && consent.isChecked());
-        if (!enabled) {
+        start.setEnabled(valid && ((enabled && consent.isChecked()) || networkConsent.isChecked()));
+        if (!enabled && valid && !networkConsent.isChecked()) {
             status.setText("Accessibility is off. Enable Zenith Shield in Android settings to block apps.");
         } else if (valid) {
             status.setText("Focus session received. Tap Protect this focus session.");

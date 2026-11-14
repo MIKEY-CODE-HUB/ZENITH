@@ -1,8 +1,8 @@
 # Zenith Shield for Android
 
-This Android companion protects native apps during a running Zenith focus session. Open the focus room in Android Chrome with protection enabled, then choose **Protect Android apps**. In the companion, approve the Accessibility disclosure, enable Zenith Shield in Android settings and tap **Protect this focus session**. Keep the focus room open in Chrome.
+This Android companion protects native apps during a running Zenith focus session. Open the focus room in Android Chrome with protection enabled, then choose **Protect Android apps**. For network blocking, select **Disconnect listed apps from the internet for this session** and approve the Android VPN prompt. For foreground app blocking, approve the Accessibility disclosure and enable Zenith Shield in Android settings. Tap **Protect this focus session** and keep the room open in Chrome.
 
-Instagram, WhatsApp, YouTube and other listed apps are blocked during the session. Built-in study apps and essential Android components stay available. Custom native-app rules accept display names or Android package IDs. The companion acts on foreground app changes, leaves apps running, and has no access to screen content. All app detection stays on the device. Website blocking on Android Chrome is outside this companion’s scope.
+Instagram, WhatsApp, YouTube and other listed apps are blocked during the session. Built-in study apps and essential Android components stay available. Custom native-app rules accept display names or Android package IDs. The companion acts on foreground app changes, leaves apps running, and has no access to screen content. All app detection stays on the device. The optional local VPN discards IPv4 and IPv6 traffic from listed apps on the phone and may replace another VPN. Chrome website filtering runs in the desktop extension.
 
 The handoff contains a session-only token. The companion verifies it over HTTPS, keeps it in memory, and stops at expiry, after session completion is confirmed, or when the user stops protection. If Zenith cannot be reached, protection stops within 25 seconds of the last successful verification.
 

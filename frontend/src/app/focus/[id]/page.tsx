@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { SocketProvider, useSocket } from '@/contexts/SocketContext';
 import { useFocusTracker } from '@/hooks/useFocusTracker';
-import { useRoomShield } from '@/hooks/useRoomShield';
+import { endChromeShield, useRoomShield } from '@/hooks/useRoomShield';
 import { useWebRTC } from '@/hooks/useWebRTC';
 import { api, ApiConnectionError, ApiError } from '@/lib/api';
 import { ATMOSPHERES, getAtmosphereById, AtmosphereTheme, customRoomAtmosphere } from '@/lib/atmospheres';
@@ -390,7 +390,7 @@ function LiveRoom() {
         focusedDuration: focusedSeconds, distractedDuration: distractedSeconds, idleDuration: idleSeconds,
         tabSwitchCount, warningCount, blockAttemptCount, longestFocusStreak, events: getEvents(),
       });
-      window.postMessage({ type: 'ZENITH_ROOM_ENDED', focusSessionId: sessionId }, window.location.origin);
+      endChromeShield(sessionId);
       if (room) await api.leaveRoom(room.id).catch(() => {});
       sessionStorage.removeItem('active_session_id');
       sessionStorage.removeItem('active_session_protection');

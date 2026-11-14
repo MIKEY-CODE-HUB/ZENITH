@@ -1,6 +1,6 @@
 (() => {
-  if (window.__zenithShieldBridge === chrome.runtime.id) return;
-  window.__zenithShieldBridge = chrome.runtime.id;
+  if (window.__zenithShieldBridge === chrome.runtime) return;
+  window.__zenithShieldBridge = chrome.runtime;
   const trustedOrigins = new Set([
     'https://zenith-dusky-theta.vercel.app',
     'https://zenith-git-fix-zenith-room-re-944e0c-mikey-sketch-hubs-projects.vercel.app',

@@ -1,5 +1,9 @@
 package app.zenith.shield;
 
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ResolveInfo;
+import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -30,12 +34,27 @@ final class ShieldState {
     private ShieldPolicy policy;
     private long activeUntil;
     private String status = "No protected session connected.";
+    private String networkStatus = "";
+    private boolean appReturn;
     private final Runnable poll = this::refresh;
+    private final Runnable expirePolicy = () -> {
+        if (!hasPolicy()) notifyListeners();
+    };
 
-    void start(ShieldSession requested) {
+    void start(ShieldSession requested, boolean detectForeground) {
         stop("Checking this focus session…");
+        appReturn = detectForeground;
         session = requested;
         refresh();
+    }
+
+    void disableAppReturn() {
+        appReturn = false;
+        notifyListeners();
+    }
+
+    boolean detectsForeground() {
+        return appReturn && hasPolicy();
     }
 
     void stop(String reason) {
@@ -43,12 +62,44 @@ final class ShieldState {
         policy = null;
         activeUntil = 0;
         status = reason;
+        appReturn = false;
+        networkStatus = "";
         main.removeCallbacks(poll);
+        main.removeCallbacks(expirePolicy);
         notifyListeners();
     }
 
     String status() {
-        return status;
+        return networkStatus.isEmpty() ? status : status + "\n" + networkStatus;
+    }
+
+    void setNetworkStatus(String message) {
+        networkStatus = message;
+        // Updating the VPN status is a UI change. Post it to avoid reentering a policy listener.
+        main.post(this::notifyListeners);
+    }
+
+    boolean hasSession() {
+        return session != null && SystemClock.elapsedRealtime() < session.deadline;
+    }
+
+    Set<String> blockedNetworkPackages(Context context) {
+        if (!hasPolicy()) return Set.of();
+        PackageManager manager = context.getPackageManager();
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        ResolveInfo launcher = manager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+        String launcherPackage = launcher == null ? "" : launcher.activityInfo.packageName;
+        android.telecom.TelecomManager telecom = context.getSystemService(android.telecom.TelecomManager.class);
+        String dialer = telecom == null ? null : telecom.getDefaultDialerPackage();
+        Set<String> result = new HashSet<>(policy.corePackages());
+        Intent launch = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        for (ResolveInfo item : manager.queryIntentActivities(launch, 0)) {
+            String name = item.activityInfo.packageName;
+            if (policy.blocks(name, item.activityInfo.applicationInfo.loadLabel(manager).toString())) result.add(name);
+        }
+        result.remove(launcherPackage);
+        result.remove(dialer);
+        return result;
     }
 
     void addListener(Runnable callback) {
@@ -96,8 +147,10 @@ final class ShieldState {
         }
         policy = new ShieldPolicy(rules(data.optJSONArray("blockedApps")), rules(data.optJSONArray("allowedApps")));
         activeUntil = Math.min(deadline, elapsed + MAX_OFFLINE_MS);
-        status = "Focus session verified. Protection applies while the Android service is enabled.";
+        status = appReturn ? "Focus session verified. App blocking is active." : "Focus session verified.";
         notifyListeners();
+        main.removeCallbacks(expirePolicy);
+        main.postDelayed(expirePolicy, activeUntil - elapsed);
         main.postDelayed(poll, Math.min(REFRESH_MS, deadline - elapsed));
     }
 
@@ -109,7 +162,7 @@ final class ShieldState {
     }
 
     private void notifyListeners() {
-        for (Runnable callback : listeners) callback.run();
+        for (Runnable callback : Set.copyOf(listeners)) callback.run();
     }
 
     private static Set<String> rules(JSONArray list) {

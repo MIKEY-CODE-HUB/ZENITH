@@ -33,6 +33,10 @@ final class ShieldPolicy {
         "org.kiwix.kiwixmobile", "org.wikipedia", "org.lichess.mobileapp", "com.chess"
     );
 
+    Set<String> corePackages() {
+        return BUILT_IN_BLOCKED.keySet();
+    }
+
     private final Set<String> blocked;
     private final Set<String> allowed;
 

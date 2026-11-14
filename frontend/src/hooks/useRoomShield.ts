@@ -13,6 +13,36 @@ const shieldErrors: Record<string, string> = {
   extension_reloaded: 'The extension was reloaded. Open its popup and select Reconnect current focus room.',
 };
 
+const extensionId = 'iacdabhpidaenkpfpjgifigeknnjjlmi';
+
+type ShieldReply = { active?: boolean; reason?: string };
+
+function requestChromeShield(message: object): Promise<ShieldReply | undefined> {
+  const runtime = (window as Window & { chrome?: {
+    runtime?: {
+      lastError?: unknown;
+      sendMessage?: (id: string, payload: object, reply: (result?: ShieldReply) => void) => void;
+    };
+  } }).chrome?.runtime;
+  return new Promise(resolve => {
+    if (!runtime?.sendMessage) return resolve(undefined);
+    try {
+      runtime.sendMessage(extensionId, message, reply => {
+        resolve(runtime.lastError ? undefined : reply);
+      });
+    } catch {
+      resolve(undefined);
+    }
+  });
+}
+
+export function endChromeShield(sessionId: string) {
+  const message = { type: 'ZENITH_ROOM_ENDED', focusSessionId: sessionId };
+  // Keep the content script path for older installs.
+  window.postMessage(message, window.location.origin);
+  void requestChromeShield(message);
+}
+
 export function useRoomShield(sessionId: string | null, enabled: boolean, deadline: number | null) {
   const [android, setAndroid] = useState(false);
   const [androidHref, setAndroidHref] = useState<string | null>(null);
@@ -68,7 +98,7 @@ export function useRoomShield(sessionId: string | null, enabled: boolean, deadli
       clearTimeout(timer);
       setState({ status: 'stopped' });
       setAndroidHref(null);
-      window.postMessage({ type: 'ZENITH_ROOM_ENDED', focusSessionId: sessionId }, origin);
+      endChromeShield(sessionId);
     }, deadline - Date.now());
 
     window.addEventListener('message', onStatus);
@@ -88,10 +118,17 @@ export function useRoomShield(sessionId: string | null, enabled: boolean, deadli
         timer = setTimeout(() => {
           setState({ status: 'unavailable', message: 'Chrome did not respond. Open the extension popup and select Reconnect current focus room.' });
         }, 6500);
-        window.postMessage({
+        const message = {
           type: 'ZENITH_BLOCKER_ACTIVATE', requestId, roomUrl: window.location.href,
           focusSessionId: sessionId, blockerToken: blocker.blockerToken, expiresAt: deadline,
-        }, origin);
+        };
+        const response = await requestChromeShield(message);
+        if (cancelled || expired) return;
+        if (response) {
+          window.postMessage({ type: 'ZENITH_SHIELD_STATUS', requestId, focusSessionId: sessionId, ...response }, origin);
+        } else {
+          window.postMessage(message, origin);
+        }
       } catch (error) {
         if (!cancelled && !expired) setState({ status: 'unavailable', message: error instanceof Error ? error.message : 'Zenith could not authorize the Shield.' });
       }

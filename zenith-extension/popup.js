@@ -2,17 +2,14 @@ const statusLabel = document.getElementById('shield-status');
 const modeLabel = document.getElementById('shield-mode');
 const openButton = document.getElementById('open-zenith');
 
-async function activeShield() {
-  const { shield } = await chrome.storage.session.get('shield');
-  if (!shield || shield.expiresAt <= Date.now()) return null;
-  const rules = await chrome.declarativeNetRequest.getSessionRules();
-  return rules.some((rule) => rule.action.type === 'block') ? shield : null;
+function activeShield() {
+  return chrome.runtime.sendMessage({ type: 'ZENITH_NETWORK_STATUS' });
 }
 
 async function refreshStatus() {
   try {
     const shield = await activeShield();
-    statusLabel.textContent = shield ? 'Active' : 'Standby';
+    statusLabel.textContent = shield ? `Active · ${shield.networkRules} rules` : 'Standby';
     openButton.textContent = shield ? 'Return to focus room' : 'Reconnect current focus room';
     modeLabel.textContent = shield ? (shield.mode === 'STRICT' ? 'Strict' : 'Block listed sites') : '—';
   } catch {
