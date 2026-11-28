@@ -112,6 +112,7 @@ export default function LiveRoomPage() {
   // Auto-hide controls state
   const [controlsVisible, setControlsVisible] = useState(true);
   const idleTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const handleEndSessionRef = useRef<(() => Promise<void>) | null>(null);
 
   const isInteractionRoom = category === 'INTERACTION';
 
@@ -371,7 +372,7 @@ export default function LiveRoomPage() {
       setRemainingSeconds(remaining);
 
       if (remaining === 0) {
-        handleEndSession();
+        handleEndSessionRef.current?.();
       }
     }, 1000);
 
@@ -379,7 +380,7 @@ export default function LiveRoomPage() {
   }, [plannedMinutes, ending]);
 
   // End Session and Save Truth Records
-  const handleEndSession = async () => {
+  const handleEndSession = useCallback(async () => {
     try {
       setEnding(true);
 
@@ -408,7 +409,10 @@ export default function LiveRoomPage() {
       console.error('End session error:', err);
       router.push('/dashboard');
     }
-  };
+  }, [sessionId, focusedSeconds, distractedSeconds, idleSeconds, tabSwitchCount, warningCount, longestFocusStreak, router]);
+
+  // Keep the countdown interval while refreshing the handler it invokes.
+  handleEndSessionRef.current = handleEndSession;
 
   // Community Moderation Actions
   const handleFileReport = async (data: { accusedId: string; reason: string; details?: string }) => {
