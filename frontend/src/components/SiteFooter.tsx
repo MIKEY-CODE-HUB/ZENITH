@@ -19,7 +19,7 @@ const informationLinks = [
 
 export function SiteFooter() {
   const pathname = usePathname();
-  if (/^\/focus\/[^/]+\/?$/.test(pathname) || pathname === '/blocker/blocked') return null;
+  if (pathname !== '/login') return null;
 
   return (
     <footer className="zenith-site-footer cozy-glass mt-auto border-t border-white/10 text-[#f2e5d7]">
