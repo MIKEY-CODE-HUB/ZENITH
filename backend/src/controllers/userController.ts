@@ -32,7 +32,18 @@ export class UserController {
       const bestScore = user.focusSessions.reduce((max, s) => Math.max(max, s.focusScore), 0);
       const longestSessionSeconds = user.focusSessions.reduce((max, s) => Math.max(max, s.focusedDuration), 0);
 
-      const { passwordHash: _, ...safeUser } = user;
+      const {
+        passwordHash: _passwordHash,
+        otpCode: _otpCode,
+        otpExpiresAt: _otpExpiresAt,
+        otpAttempts: _otpAttempts,
+        otpCooldownUntil: _otpCooldownUntil,
+        resetToken: _resetToken,
+        resetTokenExpiry: _resetTokenExpiry,
+        verificationToken: _verificationToken,
+        verificationTokenExpiry: _verificationTokenExpiry,
+        ...safeUser
+      } = user;
 
       res.json({
         success: true,
