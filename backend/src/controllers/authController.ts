@@ -286,14 +286,19 @@ export class AuthController {
   // ── 4. PHONE NUMBER OTP DISPATCH ─────────────────────────────────────────
   public static async sendPhoneOtp(req: Request, res: Response): Promise<void> {
     try {
-      const { phoneNumber } = req.body;
+      const { phoneNumber } = req.body ?? {};
 
-      if (!phoneNumber || phoneNumber.trim().length < 8) {
+      if (!phoneNumber || typeof phoneNumber !== 'string') {
         res.status(400).json({ success: false, error: 'Valid phone number is required.' });
         return;
       }
 
       const cleanPhone = phoneNumber.trim().replace(/\s+/g, '');
+      if (cleanPhone.length < 8) {
+        res.status(400).json({ success: false, error: 'Valid phone number is required.' });
+        return;
+      }
+
       const user = await prisma.user.findUnique({
         where: { phoneNumber: cleanPhone },
       });
@@ -310,7 +315,7 @@ export class AuthController {
       }
 
       // Generate cryptographically random 6-digit OTP
-      const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+      const otpCode = crypto.randomInt(100000, 1000000).toString();
       const otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 mins
       const otpCooldownUntil = new Date(Date.now() + 60 * 1000); // 60s
 
@@ -324,9 +329,37 @@ export class AuthController {
             otpCooldownUntil,
           },
         });
+      } else {
+        const phoneDigits = cleanPhone.replace(/[^a-zA-Z0-9]/g, '');
+        const baseUsername = `phone_${phoneDigits.slice(-6) || 'user'}`;
+        let uniqueUsername = baseUsername;
+        let counter = 1;
+        while (await prisma.user.findUnique({ where: { username: uniqueUsername } })) {
+          uniqueUsername = `${baseUsername}${counter++}`;
+        }
+
+        await prisma.user.create({
+          data: {
+            name: 'Scholar',
+            username: uniqueUsername,
+            phoneNumber: cleanPhone,
+            isPhoneVerified: false,
+            otpCode,
+            otpExpiresAt,
+            otpAttempts: 0,
+            otpCooldownUntil,
+            avatarUrl: `https://api.dicebear.com/7.x/bottts/svg?seed=${uniqueUsername}`,
+            settings: {
+              create: {
+                idleThresholdSeconds: 60,
+                appearanceMode: 'dark',
+              },
+            },
+          },
+        });
       }
 
-      console.log(`\x1b[35m[ZENITH AUTH] Verification OTP for ${cleanPhone}: ${otpCode}\x1b[0m`);
+      console.log('[ZENITH AUTH] Verification OTP dispatched.');
 
       res.json({
         success: true,
@@ -344,91 +377,101 @@ export class AuthController {
   // ── 5. PHONE NUMBER OTP VERIFICATION & LOGIN ──────────────────────────────
   public static async verifyPhoneOtp(req: Request, res: Response): Promise<void> {
     try {
-      const { phoneNumber, otpCode, name } = req.body;
+      const { phoneNumber, otpCode, name } = req.body ?? {};
 
-      if (!phoneNumber || !otpCode) {
+      if (!phoneNumber || typeof phoneNumber !== 'string' || !otpCode || typeof otpCode !== 'string') {
         res.status(400).json({ success: false, error: 'Phone number and verification code are required.' });
         return;
       }
 
       const cleanPhone = phoneNumber.trim().replace(/\s+/g, '');
+      const submittedOtp = otpCode.trim();
+      if (!cleanPhone || !submittedOtp) {
+        res.status(400).json({ success: false, error: 'Phone number and verification code are required.' });
+        return;
+      }
+
       let user = await prisma.user.findUnique({
         where: { phoneNumber: cleanPhone },
         include: { settings: true },
       });
 
-      if (!user) {
-        // Create new account verified via phone
-        const baseUsername = `phone_${cleanPhone.slice(-6)}`;
-        let uniqueUsername = baseUsername;
-        let counter = 1;
-        while (await prisma.user.findUnique({ where: { username: uniqueUsername } })) {
-          uniqueUsername = `${baseUsername}${counter++}`;
-        }
+      if (!user || !user.otpCode || !user.otpExpiresAt) {
+        res.status(400).json({ success: false, error: 'No active OTP request found. Please request a new code.' });
+        return;
+      }
 
-        user = await prisma.user.create({
-          data: {
-            name: (name || 'Scholar').trim(),
-            username: uniqueUsername,
-            phoneNumber: cleanPhone,
-            isPhoneVerified: true,
-            avatarUrl: `https://api.dicebear.com/7.x/bottts/svg?seed=${uniqueUsername}`,
-            settings: {
-              create: {
-                idleThresholdSeconds: 60,
-                appearanceMode: 'dark',
-              },
-            },
+      if (user.otpExpiresAt <= new Date()) {
+        res.status(400).json({ success: false, error: 'OTP has expired. Please request a new code.' });
+        return;
+      }
+
+      if (user.otpAttempts >= 5) {
+        res.status(400).json({ success: false, error: 'Too many failed attempts. Please request a new code.' });
+        return;
+      }
+
+      const expectedBuf = Buffer.from(user.otpCode, 'utf8');
+      const providedBuf = Buffer.from(submittedOtp, 'utf8');
+      const isMatch =
+        expectedBuf.length === providedBuf.length &&
+        crypto.timingSafeEqual(expectedBuf, providedBuf);
+
+      if (!isMatch) {
+        await prisma.user.updateMany({
+          where: {
+            id: user.id,
+            otpCode: user.otpCode,
+            otpAttempts: { lt: 5 },
           },
-          include: { settings: true },
+          data: { otpAttempts: { increment: 1 } },
         });
-      } else {
-        // Validate existing OTP
-        if (!user.otpCode || !user.otpExpiresAt) {
-          res.status(400).json({ success: false, error: 'No active OTP request found. Please request a new code.' });
-          return;
-        }
+        res.status(400).json({ success: false, error: 'Invalid verification code.' });
+        return;
+      }
 
-        if (user.otpExpiresAt < new Date()) {
-          res.status(400).json({ success: false, error: 'OTP has expired. Please request a new code.' });
-          return;
-        }
+      // Atomically consume the active OTP so concurrent requests cannot reuse it
+      const consumed = await prisma.user.updateMany({
+        where: {
+          id: user.id,
+          otpCode: user.otpCode,
+          otpExpiresAt: { gt: new Date() },
+          otpAttempts: { lt: 5 },
+        },
+        data: {
+          isPhoneVerified: true,
+          otpCode: null,
+          otpExpiresAt: null,
+          otpAttempts: 0,
+          ...(!user.isPhoneVerified && !user.passwordHash && typeof name === 'string' && name.trim()
+            ? { name: name.trim() }
+            : {}),
+        },
+      });
 
-        if (user.otpAttempts >= 5) {
-          res.status(400).json({ success: false, error: 'Too many failed attempts. Please request a new code.' });
-          return;
-        }
+      if (consumed.count !== 1) {
+        res.status(400).json({ success: false, error: 'No active OTP request found. Please request a new code.' });
+        return;
+      }
 
-        if (user.otpCode !== otpCode.trim()) {
-          await prisma.user.update({
-            where: { id: user.id },
-            data: { otpAttempts: { increment: 1 } },
-          });
-          res.status(400).json({ success: false, error: 'Invalid verification code.' });
-          return;
-        }
+      const verifiedUser = await prisma.user.findUnique({
+        where: { id: user.id },
+        include: { settings: true },
+      });
 
-        // Successfully verified: clear OTP code
-        user = await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            isPhoneVerified: true,
-            otpCode: null,
-            otpExpiresAt: null,
-            otpAttempts: 0,
-          },
-          include: { settings: true },
-        });
+      if (!verifiedUser) {
+        res.status(404).json({ success: false, error: 'User not found' });
+        return;
       }
 
       const token = generateToken({
-        userId: user.id,
-        email: user.email || undefined,
-        username: user.username,
-        phoneNumber: user.phoneNumber || undefined,
+        userId: verifiedUser.id,
+        email: verifiedUser.email || undefined,
+        username: verifiedUser.username,
+        phoneNumber: verifiedUser.phoneNumber || undefined,
       });
 
-      res.json({ success: true, user: sanitizeUser(user), token });
+      res.json({ success: true, user: sanitizeUser(verifiedUser), token });
     } catch (error: any) {
       console.error('Verify OTP error:', error);
       res.status(500).json({ success: false, error: error.message || 'OTP verification failed' });
