@@ -2,6 +2,28 @@ import { Response } from 'express';
 import { prisma } from '../config/prisma.js';
 import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 
+const MAX_ROOM_CODE_ATTEMPTS = 5;
+
+function isRoomCodeUniqueConflict(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+
+  const prismaError = error as {
+    code?: unknown;
+    meta?: { target?: unknown };
+    message?: unknown;
+  };
+
+  if (prismaError.code !== 'P2002') return false;
+
+  const target = prismaError.meta?.target;
+  const targets = Array.isArray(target) ? target : [target];
+  if (targets.some((field) => typeof field === 'string' && field.toLowerCase().includes('roomcode'))) {
+    return true;
+  }
+
+  return typeof prismaError.message === 'string' && /roomCode/i.test(prismaError.message);
+}
+
 export class RoomController {
   public static async getRooms(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
@@ -161,34 +183,45 @@ export class RoomController {
       const effectiveCap = category === 'INTERACTION' ? 6 : 10;
       const finalMaxParticipants = Math.min(effectiveCap, parseInt(maxParticipants, 10) || effectiveCap);
 
-      // Generate room code like GRN-4821 or INT-1234
+      // Generate a fresh room code after any unique-code collision.
       const prefix = (category === 'INTERACTION' ? 'INT' : name.substring(0, 3)).toUpperCase();
-      const randomNum = Math.floor(1000 + Math.random() * 9000);
-      const roomCode = `${prefix}-${randomNum}`;
+      let room: any;
 
-      const room = await prisma.room.create({
-        data: {
-          name,
-          description,
-          category,
-          topic: topic || null,
-          activityType,
-          atmosphere,
-          isSharedAtmosphere: Boolean(isSharedAtmosphere),
-          creatorId: userId,
-          roomCode,
-          isPrivate: Boolean(isPrivate),
-          maxParticipants: finalMaxParticipants,
-          defaultDuration: parseInt(duration, 10) || 50,
-          defaultCamera: camera !== undefined ? Boolean(camera) : true,
-          defaultMic: category === 'INTERACTION' ? true : mic !== undefined ? Boolean(mic) : false,
-        },
-        include: {
-          creator: {
-            select: { id: true, name: true, username: true, avatarUrl: true },
-          },
-        },
-      });
+      for (let attempt = 1; attempt <= MAX_ROOM_CODE_ATTEMPTS; attempt++) {
+        const randomNum = Math.floor(1000 + Math.random() * 9000);
+        const roomCode = prefix + '-' + randomNum;
+
+        try {
+          room = await prisma.room.create({
+            data: {
+              name,
+              description,
+              category,
+              topic: topic || null,
+              activityType,
+              atmosphere,
+              isSharedAtmosphere: Boolean(isSharedAtmosphere),
+              creatorId: userId,
+              roomCode,
+              isPrivate: Boolean(isPrivate),
+              maxParticipants: finalMaxParticipants,
+              defaultDuration: parseInt(duration, 10) || 50,
+              defaultCamera: camera !== undefined ? Boolean(camera) : true,
+              defaultMic: category === 'INTERACTION' ? true : mic !== undefined ? Boolean(mic) : false,
+            },
+            include: {
+              creator: {
+                select: { id: true, name: true, username: true, avatarUrl: true },
+              },
+            },
+          });
+          break;
+        } catch (error) {
+          if (!isRoomCodeUniqueConflict(error) || attempt === MAX_ROOM_CODE_ATTEMPTS) {
+            throw error;
+          }
+        }
+      }
 
       // Add host as participant
       await prisma.roomParticipant.create({
@@ -303,7 +336,7 @@ export class RoomController {
       const effectiveCap = upperCategory === 'INTERACTION' ? 6 : 10;
 
       // Atomic allocation transaction
-      const allocation = await prisma.$transaction(async (tx) => {
+      const allocateTransaction = () => prisma.$transaction(async (tx) => {
         // Concurrency protection: serialize category allocation atomically
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'alloc_' + upperCategory}))`;
 
@@ -477,6 +510,19 @@ export class RoomController {
           alreadyMember: false,
         };
       });
+
+      let allocation: any;
+      for (let attempt = 1; attempt <= MAX_ROOM_CODE_ATTEMPTS; attempt++) {
+        try {
+          // Restart the entire transaction so writes from a failed allocation are rolled back.
+          allocation = await allocateTransaction();
+          break;
+        } catch (error) {
+          if (!isRoomCodeUniqueConflict(error) || attempt === MAX_ROOM_CODE_ATTEMPTS) {
+            throw error;
+          }
+        }
+      }
 
       res.json({
         success: true,
