@@ -6,3 +6,14 @@
 4. Start a room or solo focus session with Distraction Shield enabled. The room shows **Web + Mac Shield active** when both are running.
 
 Chrome blocks listed websites. The Mac helper hides a listed foreground app and returns you to Zenith. It leaves the app's process running. Rules stop when the focus session ends. The helper makes no network requests and stores no credentials.
+
+## If Apple shows “Not Opened”
+
+This installer is unsigned and has not been notarized by Apple. This warning is separate from the Chrome extension. Only continue if you trust this Zenith download and have reviewed the installer.
+
+1. Click **Done** in the warning.
+2. Open **System Settings → Privacy & Security** and find the Zenith installer under Security.
+3. Select **Open Anyway**, confirm the filename is **Install Zenith Mac Shield.command**, then approve opening it.
+4. Return to Zenith and select **Check setup**.
+
+Apple explains this approval at https://support.apple.com/102445. Keep Gatekeeper enabled. Signing and notarizing a release requires the project's Apple Developer signing identity.

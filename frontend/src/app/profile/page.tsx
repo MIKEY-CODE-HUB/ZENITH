@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, ApiError } from '@/lib/api';
+import { ProfileEditor } from '@/components/ProfileEditor';
 import { Sidebar } from '@/components/Sidebar';
 import { formatMinutesHuman } from '@/lib/utils';
 import { User, Flame, Trophy } from 'lucide-react';
@@ -14,6 +15,8 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof api.getProfile>>['profile'] | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   const [expired, setExpired] = useState(false);
   const [brokenAvatar, setBrokenAvatar] = useState('');
@@ -60,6 +63,16 @@ export default function ProfilePage() {
       <Sidebar />
 
       <main className="flex-1 p-5 sm:p-8 max-w-5xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-medium text-zinc-400">Your profile</h2>
+          <div className="flex items-center gap-4">
+            <Link className="text-sm text-zinc-300 underline" href={`/profile/${profile.id}`}>View community profile</Link>
+            <button type="button" onClick={() => { setEditing(true); setSaved(false); }} className="rounded-lg border border-white/20 px-4 py-2 text-sm font-medium hover:bg-white/10">Edit profile</button>
+          </div>
+        </div>
+        {saved && <p role="status" className="text-sm text-emerald-200">Profile updated.</p>}
+        {editing && <ProfileEditor key={profile.id} username={profile.username} avatarUrl={profile.avatarUrl}
+          onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setSaved(true); setAttempt(value => value + 1); }} />}
         {/* User Hero Banner */}
         <div className="rounded-xl bg-[#121215] border border-white/[0.08] p-6 flex flex-col sm:flex-row items-center sm:items-start gap-5">
           <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-zinc-800">

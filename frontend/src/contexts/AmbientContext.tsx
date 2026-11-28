@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { SCENERIES, Scenery, customScenery } from '@/lib/sceneries';
 import { ambientSound, type AmbientSound } from '@/lib/ambientAudio';
@@ -64,6 +65,8 @@ const AmbientContext = createContext<AmbientContextType | undefined>(undefined);
 
 export function AmbientProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  const pathname = usePathname();
+  const inFocusRoom = /^\/focus\/[^/]+\/?$/.test(pathname);
   const [savedSceneries, setSavedSceneries] = useState<Partial<Record<SceneryPage, Scenery | null>>>({});
   const settingsUrl = user?.settings?.customThemeUrl;
   const accountScenery = settingsUrl ? customScenery(settingsUrl) : null;
@@ -89,6 +92,14 @@ export function AmbientProvider({ children }: { children: React.ReactNode }) {
   const [isZenMode, setIsZenMode] = useState(false);
   const [isSceneryModalOpen, setIsSceneryModalOpen] = useState(false);
   const [isSoundModalOpen, setIsSoundModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!inFocusRoom) {
+      ambientSound.stop();
+      setIsPlayingSound(false);
+      setIsSoundModalOpen(false);
+    }
+  }, [inFocusRoom]);
 
   // Load saved scenery preference from localStorage
   useEffect(() => {
@@ -151,6 +162,7 @@ export function AmbientProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleSound = () => {
+    if (!inFocusRoom) return;
     if (isPlayingSound) {
       ambientSound.stop();
       setIsPlayingSound(false);

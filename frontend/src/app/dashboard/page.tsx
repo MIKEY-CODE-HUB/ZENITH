@@ -22,8 +22,6 @@ import {
   Star,
   Users,
   Play,
-  Volume2,
-  VolumeX,
   Radio,
   Image as ImageIcon,
   Zap,
@@ -35,7 +33,7 @@ import Link from 'next/link';
 
 export default function DashboardPage() {
   const { user, loading: authLoading } = useAuth();
-  const { isPlayingSound, toggleSound, openSceneryModal, activeSound } = useAmbient();
+  const { openSceneryModal } = useAmbient();
   const router = useRouter();
 
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -162,28 +160,6 @@ export default function DashboardPage() {
 
             {/* Quick Actions (Start Session + Soundscape) */}
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                onClick={toggleSound}
-                className={`flex items-center gap-2 px-4 py-3 rounded-2xl border text-xs font-semibold transition-all ${
-                  isPlayingSound
-                    ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 shadow-lg shadow-emerald-950/40'
-                    : 'bg-white/[0.04] border-white/10 text-zinc-300 hover:bg-white/[0.08]'
-                }`}
-                title="Toggle ambient study audio"
-              >
-                {isPlayingSound ? (
-                  <>
-                    <Volume2 className="h-4 w-4 text-emerald-400 animate-pulse" />
-                    <span className="capitalize">{activeSound} Playing</span>
-                  </>
-                ) : (
-                  <>
-                    <VolumeX className="h-4 w-4 text-zinc-400" />
-                    <span>Play Ambience</span>
-                  </>
-                )}
-              </button>
-
               <button
                 onClick={() => {
                   if (activeSession) {

@@ -162,7 +162,11 @@ export class UserController {
       const { metric = 'score' } = req.query; // 'score', 'time', 'streak'
 
       const users = await prisma.user.findMany({
-        include: {
+        where: { OR: [ { id: req.user!.userId }, { settings: { is: null } },
+          { settings: { is: { activityVisibility: { not: 'Private' } } } } ] },
+        select: {
+          id: true, name: true, username: true, avatarUrl: true, preferredActivity: true,
+          settings: { select: { showFocusScore: true, activityVisibility: true } },
           focusSessions: {
             where: { status: 'COMPLETED' },
             select: { focusedDuration: true, focusScore: true },
@@ -185,10 +189,10 @@ export class UserController {
             name: u.name,
             username: u.username,
             avatarUrl: u.avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${u.username}`,
-            preferredActivity: u.preferredActivity,
+            preferredActivity: u.id === req.user!.userId || u.settings?.activityVisibility === 'Public' ? u.preferredActivity : null,
             streak,
             totalFocusedMinutes,
-            averageScore: avgScore,
+            averageScore: u.id === req.user!.userId || u.settings?.showFocusScore !== false ? avgScore : null,
             sessionsCount: u.focusSessions.length,
           };
         })
@@ -202,7 +206,7 @@ export class UserController {
         sorted.sort((a, b) => b.streak - a.streak);
       } else {
         // default average focus score
-        sorted.sort((a, b) => b.averageScore - a.averageScore);
+        sorted.sort((a, b) => (b.averageScore ?? -1) - (a.averageScore ?? -1));
       }
 
       res.json({

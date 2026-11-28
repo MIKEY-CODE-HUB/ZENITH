@@ -259,10 +259,10 @@ export interface LeaderboardItem {
   name: string;
   username: string;
   avatarUrl: string;
-  preferredActivity: string;
+  preferredActivity: string | null;
   streak: number;
   totalFocusedMinutes: number;
-  averageScore: number;
+  averageScore: number | null;
   sessionsCount: number;
 }
 
@@ -320,4 +320,25 @@ export interface UserProfile {
   averageFocusScore: number;
   bestFocusScore: number;
   userAchievements: { id: string; achievement?: { title: string; icon: string; category: string } }[];
+}
+
+export interface MemberProfile {
+  id: string;
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+  createdAt: string;
+  preferredActivity: string | null;
+  stats: {
+    totalFocusedMinutes: number;
+    totalSessionsCount: number;
+    currentStreak: number;
+    averageFocusScore: number | null;
+    bestFocusScore: number | null;
+    longestSessionMinutes: number;
+  } | null;
+  weeklyActivity: { date: string; focusedMinutes: number; sessions: number }[] | null;
+  userAchievements: { id: string; unlockedAt: string; achievement: {
+    title: string; description: string; icon: string; category: string;
+  } }[];
 }

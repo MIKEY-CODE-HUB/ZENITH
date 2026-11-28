@@ -24,7 +24,7 @@ export function MusicPlayerModal({ isOpen, onClose }: MusicPlayerModalProps) {
       setIsPlaying(musicPlayer.isPlaying());
       setVolume(musicPlayer.getVolume());
     });
-    return unsub;
+    return () => { unsub(); musicPlayer.stop(); };
   }, []);
 
   return (

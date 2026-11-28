@@ -8,8 +8,6 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Volume2,
-  VolumeX,
   Sparkles,
   Maximize2,
   Minimize2,
@@ -29,11 +27,6 @@ export function StudiousAmbientDashboard({ onSwitchToStandardView }: { onSwitchT
   const {
     currentScenery,
     setIsSceneryModalOpen,
-    setIsSoundModalOpen,
-    isPlayingSound,
-    toggleSound,
-    activeSound,
-    volume,
     isZenMode,
     toggleZenMode,
   } = useAmbient();
@@ -166,22 +159,6 @@ export function StudiousAmbientDashboard({ onSwitchToStandardView }: { onSwitchT
             <span>{currentScenery.name}</span>
           </button>
 
-          {/* Soundscape Trigger */}
-          <button
-            onClick={() => setIsSoundModalOpen(true)}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-xl border text-xs font-medium transition-all shadow-sm ${
-              isPlayingSound
-                ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300'
-                : 'bg-black/40 hover:bg-black/60 border-white/10 text-zinc-200 hover:border-white/20'
-            }`}
-          >
-            {isPlayingSound ? (
-              <Volume2 className="h-3.5 w-3.5 text-emerald-400 animate-pulse" />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
-            )}
-            <span className="capitalize">{activeSound} ({Math.round(volume * 100)}%)</span>
-          </button>
         </div>
 
         {/* Right: Shield Blocker + Mode Controls */}

@@ -1,10 +1,12 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { FocusGoal } from '@/lib/types';
 
 export function FocusGoals({ onStart }: { onStart: (goal: FocusGoal) => void }) {
+  const [attempt, setAttempt] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [goals, setGoals] = useState<FocusGoal[]>([]);
   const [available, setAvailable] = useState(false);
   const [error, setError] = useState('');
@@ -12,17 +14,19 @@ export function FocusGoals({ onStart }: { onStart: (goal: FocusGoal) => void }) 
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError('');
     api.getFocusGoals().then(result => {
       if (cancelled) return;
       setGoals(result.goals);
       setAvailable(true);
     }).catch(error => {
-      if (cancelled || (error instanceof ApiError && error.status === 404)) return;
-      setAvailable(true);
-      setError('Could not load focus goals.');
-    });
+      if (cancelled) return;
+      setAvailable(false);
+      setError('Could not load focus goals. Please try again.');
+    }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, []);
+  }, [attempt]);
 
   async function addGoal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,13 +64,13 @@ export function FocusGoals({ onStart }: { onStart: (goal: FocusGoal) => void }) 
     }
   }
 
-  if (!available) return null;
   const field = 'block w-full rounded-lg border border-[rgb(var(--tint))]/15 bg-transparent px-3 py-2 text-sm';
   return (
     <section className="space-y-4 rounded-2xl border border-[rgb(var(--tint))]/10 cozy-glass bg-[rgb(var(--panel))] p-5 sm:p-6">
       <h2 className="text-xl font-semibold">Focus goals</h2>
-      {error && <p role="alert" className="text-sm text-[rgb(var(--ink))]">{error}</p>}
-      {goals.length === 0 && <p className="text-sm text-[rgb(var(--ink-muted))]">Plan something you can work on across several sessions.</p>}
+      {loading && <p role="status" className="text-sm">Loading goals…</p>}
+      {error && <div className="space-y-2"><p role="alert" className="text-sm text-[rgb(var(--ink))]">{error}</p>{!available && <button type="button" className="text-sm underline" onClick={() => setAttempt(value => value + 1)}>Retry goals</button>}</div>}
+      {available && goals.length === 0 && <p className="text-sm text-[rgb(var(--ink-muted))]">Plan something you can work on across several sessions.</p>}
       <ul className="space-y-3">
         {goals.map(goal => (
           <li key={goal.id} className="space-y-2 rounded-xl border border-[rgb(var(--tint))]/10 p-3">
@@ -90,7 +94,7 @@ export function FocusGoals({ onStart }: { onStart: (goal: FocusGoal) => void }) 
           </li>
         ))}
       </ul>
-      <details className="space-y-3">
+      {available && <details className="space-y-3">
         <summary className="cursor-pointer font-medium">Add a goal</summary>
         <form className="grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={addGoal}>
           <label className="text-sm">Goal title<input className={field} name="title" required maxLength={120} /></label>
@@ -102,7 +106,7 @@ export function FocusGoals({ onStart }: { onStart: (goal: FocusGoal) => void }) 
             Add goal
           </button>
         </form>
-      </details>
+      </details>}
     </section>
   );
 }

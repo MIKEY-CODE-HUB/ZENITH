@@ -7,27 +7,17 @@ import {
   User,
   LogOut,
   ChevronDown,
-  Volume2,
-  VolumeX,
-  Image as ImageIcon,
   Menu,
   X,
   LogIn,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { getSceneryPage, useAmbient } from '@/contexts/AmbientContext';
 
 export function Navbar() {
   const { user, logout, loading } = useAuth();
   const pathname = usePathname();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const {
-    openSceneryModal,
-    isPlayingSound,
-    setIsSoundModalOpen,
-  } = useAmbient();
 
   const isFocusRoom = pathname.startsWith('/focus/') && !pathname.includes('/setup') && !pathname.includes('/summary');
 
@@ -36,7 +26,6 @@ export function Navbar() {
   }
 
   // Header Navbar: ONLY Zenith Logo, Home, Join Room, Leaderboard, Login
-  const sceneryPage = getSceneryPage(pathname);
   const isHomeActive = pathname === '/dashboard';
   const isJoinRoomActive = pathname.startsWith('/rooms');
   const isLeaderboardActive = pathname.startsWith('/leaderboard');
@@ -96,37 +85,8 @@ export function Navbar() {
           </nav>}
         </div>
 
-        {/* Right: Ambient toggles + Login / User Profile */}
+        {/* Right: Login / User Profile */}
         <div className="flex items-center gap-3">
-          {/* Subtle Ambient Triggers */}
-          {sceneryPage && <div className="flex items-center gap-1 border border-[rgb(var(--tint))]/[0.08] bg-[rgb(var(--tint))]/[0.02] rounded-lg p-1">
-            <button
-              onClick={() => openSceneryModal(sceneryPage)}
-              className="flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium text-[rgb(var(--ink-muted))] hover:text-[rgb(var(--ink))] hover:bg-[rgb(var(--tint))]/[0.06] transition-colors"
-              title="Customize Theme" aria-label="Customize theme"
-            >
-              <ImageIcon className="h-3 w-3 text-emerald-400" />
-              <span>Theme</span>
-            </button>
-
-            <button
-              onClick={() => setIsSoundModalOpen(true)}
-              className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
-                isPlayingSound
-                  ? 'text-emerald-400 bg-emerald-500/15 font-semibold'
-                  : 'text-[rgb(var(--ink-muted))] hover:text-[rgb(var(--ink-secondary))] hover:bg-[rgb(var(--tint))]/[0.06]'
-              }`}
-              title="Music and white noise" aria-label="Music and white noise"
-            >
-              {isPlayingSound ? (
-                <Volume2 className="h-3 w-3 text-emerald-400 animate-pulse" />
-              ) : (
-                <VolumeX className="h-3 w-3 text-[rgb(var(--ink-muted))]" />
-              )}
-              <span className="hidden sm:inline">Audio</span>
-            </button>
-          </div>}
-
           {/* Login or User Profile */}
           {user ? (
             <div className="relative">
