@@ -5,6 +5,10 @@ import { FocusScoringService } from '../services/focusScoringService.js';
 import { StreakAchievementService } from '../services/streakAchievementService.js';
 import { PointService } from '../services/pointService.js';
 
+const DEFAULT_HISTORY_PAGE = 1;
+const DEFAULT_HISTORY_LIMIT = 10;
+const MAX_HISTORY_LIMIT = 100;
+
 export class SessionController {
   public static async startSession(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
@@ -253,8 +257,16 @@ export class SessionController {
       const userId = req.user!.userId;
       const { activity, page = '1', limit = '10' } = req.query;
 
-      const pageNum = parseInt(page as string, 10) || 1;
-      const limitNum = parseInt(limit as string, 10) || 10;
+      const parsedPage = typeof page === 'string' ? Number.parseInt(page, 10) : Number.NaN;
+      const parsedLimit = typeof limit === 'string' ? Number.parseInt(limit, 10) : Number.NaN;
+      const requestedPage = Number.isSafeInteger(parsedPage) && parsedPage > 0
+        ? parsedPage
+        : DEFAULT_HISTORY_PAGE;
+      const limitNum = Number.isSafeInteger(parsedLimit) && parsedLimit > 0
+        ? Math.min(parsedLimit, MAX_HISTORY_LIMIT)
+        : DEFAULT_HISTORY_LIMIT;
+      const requestedSkip = (requestedPage - 1) * limitNum;
+      const pageNum = Number.isSafeInteger(requestedSkip) ? requestedPage : DEFAULT_HISTORY_PAGE;
       const skip = (pageNum - 1) * limitNum;
 
       const where: any = { userId, status: 'COMPLETED' };
