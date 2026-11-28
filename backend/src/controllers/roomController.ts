@@ -75,7 +75,7 @@ export class RoomController {
 
       const formattedRooms = rooms.map((room) => {
         const scores = room.focusSessions.map((s) => s.focusScore);
-        const avgScore = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 85;
+        const avgScore = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
 
         return {
           id: room.id,
@@ -140,7 +140,7 @@ export class RoomController {
       }
 
       const scores = room.focusSessions.map((s) => s.focusScore);
-      const avgScore = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 85;
+      const avgScore = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
 
       res.json({
         success: true,
