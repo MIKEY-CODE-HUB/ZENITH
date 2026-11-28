@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, ApiError } from '@/lib/api';
+import { ProfileThemeButton } from '@/components/ProfileThemeButton';
 import { ProfileEditor } from '@/components/ProfileEditor';
 import { Sidebar } from '@/components/Sidebar';
 import { formatMinutesHuman } from '@/lib/utils';
@@ -59,13 +60,14 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] bg-[#09090b] text-zinc-100">
+    <div className="flex min-h-[calc(100vh-4rem)] text-zinc-100">
       <Sidebar />
 
-      <main className="flex-1 p-5 sm:p-8 max-w-5xl mx-auto space-y-6">
+      <main className="w-full min-w-0 flex-1 p-5 sm:p-8 max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-medium text-zinc-400">Your profile</h2>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <ProfileThemeButton />
             <Link className="text-sm text-zinc-300 underline" href={`/profile/${profile.id}`}>View community profile</Link>
             <button type="button" onClick={() => { setEditing(true); setSaved(false); }} className="rounded-lg border border-white/20 px-4 py-2 text-sm font-medium hover:bg-white/10">Edit profile</button>
           </div>
@@ -74,7 +76,7 @@ export default function ProfilePage() {
         {editing && <ProfileEditor key={profile.id} username={profile.username} avatarUrl={profile.avatarUrl}
           onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setSaved(true); setAttempt(value => value + 1); }} />}
         {/* User Hero Banner */}
-        <div className="rounded-xl bg-[#121215] border border-white/[0.08] p-6 flex flex-col sm:flex-row items-center sm:items-start gap-5">
+        <div className="rounded-xl cozy-glass bg-[#121215] border border-white/[0.08] p-6 flex flex-col sm:flex-row items-center sm:items-start gap-5">
           <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-zinc-800">
             {profile.avatarUrl && profile.avatarUrl !== brokenAvatar ? <img src={profile.avatarUrl} alt="" className="h-full w-full object-cover"
               onError={() => setBrokenAvatar(profile.avatarUrl ?? '')} /> : <User size={24} aria-hidden />}
@@ -101,28 +103,28 @@ export default function ProfilePage() {
 
         {/* Lifetime Productivity Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.07] space-y-1">
+          <div className="p-4 rounded-xl cozy-glass bg-[#121215] border border-white/[0.07] space-y-1">
             <span className="text-xs text-zinc-400 font-medium">Total Focus</span>
             <p className="text-2xl font-semibold text-white tracking-tight">
               {formatMinutesHuman(profile?.totalFocusedMinutes || 0)}
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.07] space-y-1">
+          <div className="p-4 rounded-xl cozy-glass bg-[#121215] border border-white/[0.07] space-y-1">
             <span className="text-xs text-zinc-400 font-medium">Average Score</span>
             <p className="text-2xl font-semibold text-white tracking-tight">
               {profile?.averageFocusScore || 0}%
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.07] space-y-1">
+          <div className="p-4 rounded-xl cozy-glass bg-[#121215] border border-white/[0.07] space-y-1">
             <span className="text-xs text-zinc-400 font-medium">Total Sessions</span>
             <p className="text-2xl font-semibold text-white tracking-tight">
               {profile?.totalSessionsCount || 0}
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.07] space-y-1">
+          <div className="p-4 rounded-xl cozy-glass bg-[#121215] border border-white/[0.07] space-y-1">
             <span className="text-xs text-zinc-400 font-medium">Best Score</span>
             <p className="text-2xl font-semibold text-white tracking-tight">
               {profile?.bestFocusScore || 0}%
@@ -131,7 +133,7 @@ export default function ProfilePage() {
         </div>
 
         {/* Unlocked Badges Mini Showcase */}
-        <div className="rounded-xl bg-[#121215] border border-white/[0.07] p-5 space-y-4">
+        <div className="rounded-xl cozy-glass bg-[#121215] border border-white/[0.07] p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
             <h3 className="text-xs font-semibold text-white flex items-center gap-2">
               <Trophy className="h-3.5 w-3.5 text-zinc-400" />

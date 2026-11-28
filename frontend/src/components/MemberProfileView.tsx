@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { UserRound, Flame, Trophy, Clock, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import { ProfileThemeButton } from '@/components/ProfileThemeButton';
 import { MemberProfile } from '@/lib/types';
 import { formatMinutesHuman } from '@/lib/utils';
 
@@ -13,7 +14,10 @@ export function MemberProfileView({ profile }: { profile: MemberProfile }) {
   const maxMinutes = Math.max(1, ...days.map(day => day.focusedMinutes));
   return (
     <div className="space-y-6">
-      <Link href="/leaderboard" className="inline-flex items-center gap-2 text-sm text-zinc-300 underline-offset-4 hover:underline"><ArrowLeft size={16} aria-hidden />Back to leaderboard</Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link href="/leaderboard" className="inline-flex items-center gap-2 text-sm text-zinc-300 underline-offset-4 hover:underline"><ArrowLeft size={16} aria-hidden />Back to leaderboard</Link>
+        <ProfileThemeButton />
+      </div>
       <section className="flex flex-wrap items-center gap-5 rounded-2xl border border-white/10 cozy-glass p-6">
         <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-zinc-800">
           {profile.avatarUrl && profile.avatarUrl !== brokenAvatar ? <img src={profile.avatarUrl} alt="" onError={() => setBrokenAvatar(profile.avatarUrl ?? '')} className="h-full w-full object-cover" /> : <UserRound size={30} aria-hidden />}

@@ -99,6 +99,7 @@ export function ScenerySelectorModal() {
           </button>
         ))}
       </div>
+      {page === 'profile' && <p className="mt-3 text-sm text-[#e3d1c0]">Applies to your view of your own and other members’ profiles in this browser.</p>}
       <div className="relative mt-4 flex aspect-[2.45/1] min-h-36 items-end overflow-hidden rounded-2xl border border-white/10 bg-[#30251d] p-4 text-white">
         <AtmosphericScene scene={displayed} fallbackImage={getDefaultScenery(page).bgImageUrl} />
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#110d0c]/90 via-transparent to-transparent" />

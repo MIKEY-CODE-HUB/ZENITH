@@ -70,7 +70,7 @@ export function ProfileEditor({ username: initialUsername, avatarUrl: initialAva
   }
 
   return (
-    <form onSubmit={save} aria-label="Edit profile" className="rounded-2xl border border-white/10 bg-[#151518] p-5 sm:p-6 space-y-5">
+    <form onSubmit={save} aria-label="Edit profile" className="rounded-2xl border border-white/10 cozy-glass bg-[#151518] p-5 sm:p-6 space-y-5">
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-lg font-semibold">Edit profile</h2>
         <button type="button" disabled={saving} aria-label="Cancel profile editing" onClick={onClose} className="rounded-lg p-2 hover:bg-white/10 focus-visible:outline focus-visible:outline-2"><X size={18} /></button>

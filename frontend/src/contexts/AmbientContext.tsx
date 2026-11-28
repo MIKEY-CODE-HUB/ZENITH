@@ -6,15 +6,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { SCENERIES, Scenery, customScenery } from '@/lib/sceneries';
 import { ambientSound, type AmbientSound } from '@/lib/ambientAudio';
 
-export type SceneryPage = 'home' | 'dashboard' | 'rooms' | 'leaderboard' | 'workspace';
+export type SceneryPage = 'home' | 'dashboard' | 'rooms' | 'leaderboard' | 'profile' | 'workspace';
 
 export const SCENERY_PAGES: Record<SceneryPage, string> = {
-  home: 'Welcome', dashboard: 'Home', rooms: 'Join Rooms', leaderboard: 'Leaderboard', workspace: 'Other pages',
+  home: 'Welcome', dashboard: 'Home', rooms: 'Join Rooms', leaderboard: 'Leaderboard', profile: 'Profiles', workspace: 'Other pages',
 };
 
 const defaultSceneryIds: Record<SceneryPage, string> = {
   home: 'walnut-window', dashboard: 'moss-library', rooms: 'tea-at-dusk',
-  leaderboard: 'violet-lake', workspace: 'linen-desk',
+  leaderboard: 'violet-lake', profile: 'linen-desk', workspace: 'linen-desk',
 };
 
 export function getDefaultScenery(page: SceneryPage) {
@@ -23,10 +23,10 @@ export function getDefaultScenery(page: SceneryPage) {
 
 export function getSceneryPage(path: string): SceneryPage | null {
   const section = path.split('/')[1];
-  if (['blocker', 'profile', 'settings'].includes(section)) return null;
+  if (['blocker', 'settings'].includes(section)) return null;
   if (!section || section === 'login' || section === 'signup' || section === 'welcome') return 'home';
   if (section === 'dashboard') return 'dashboard';
-  if (section === 'rooms' || section === 'leaderboard') return section;
+  if (section === 'rooms' || section === 'leaderboard' || section === 'profile') return section;
   if (section === 'focus' && /^\/focus\/[^/]+\/?$/.test(path)) return null;
   return 'workspace';
 }
@@ -36,6 +36,7 @@ const PAGE_SCENERY_KEYS = {
   dashboard: 'zenith_dashboard_scenery_id',
   rooms: 'zenith_rooms_scenery_id',
   leaderboard: 'zenith_leaderboard_scenery_id',
+  profile: 'zenith_profile_scenery_id',
   workspace: 'zenith_workspace_scenery_id',
 } satisfies Record<SceneryPage, string>;
 
@@ -78,6 +79,7 @@ export function AmbientProvider({ children }: { children: React.ReactNode }) {
     rooms: savedSceneries.rooms === undefined && target !== 'DASHBOARD'
       ? accountScenery : savedSceneries.rooms ?? null,
     leaderboard: savedSceneries.leaderboard ?? null,
+    profile: savedSceneries.profile ?? null,
     workspace: savedSceneries.workspace ?? null,
   };
   const [sceneryPage, setSceneryPage] = useState<SceneryPage>('home');
@@ -110,7 +112,7 @@ export function AmbientProvider({ children }: { children: React.ReactNode }) {
         if (id?.startsWith('custom:')) return customScenery(id.slice(7)) ?? undefined;
         return SCENERIES.find(scenery => scenery.id === id);
       };
-      setSavedSceneries({ home: loadPageScenery('home'), dashboard: loadPageScenery('dashboard'), rooms: loadPageScenery('rooms'), leaderboard: loadPageScenery('leaderboard'), workspace: loadPageScenery('workspace') });
+      setSavedSceneries({ home: loadPageScenery('home'), dashboard: loadPageScenery('dashboard'), rooms: loadPageScenery('rooms'), leaderboard: loadPageScenery('leaderboard'), profile: loadPageScenery('profile'), workspace: loadPageScenery('workspace') });
       const savedSceneryId = localStorage.getItem('zenith_scenery_id');
       if (savedSceneryId) {
         const found = SCENERIES.find((s) => s.id === savedSceneryId);
