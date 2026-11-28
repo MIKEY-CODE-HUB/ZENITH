@@ -335,3 +335,59 @@ body {
     animation: none;
   }
 }
+
+/* The last few details should feel as considered as the room itself. */
+.zenith-site-footer {
+  background-color: rgb(23 18 15 / .92);
+}
+[data-cozy-surface] .zenith-site-footer {
+  --cozy-glass-alpha: .86;
+}
+.zenith-footer-link {
+  display: inline-block;
+  border-radius: .2rem;
+  color: #ded0c1;
+  font-size: .875rem;
+  line-height: 1.6;
+  text-underline-offset: .25rem;
+  transition: color .15s ease;
+}
+.zenith-footer-link:hover,
+.zenith-footer-link[aria-current='page'] {
+  color: #fff5e8;
+  text-decoration: underline;
+}
+.zenith-information-copy a {
+  color: #f1cfab;
+  text-decoration: underline;
+  text-underline-offset: .2rem;
+}
+.zenith-information-copy ul {
+  padding-left: 1.15rem;
+  list-style-type: disc;
+}
+.zenith-information-copy li + li {
+  margin-top: .45rem;
+}
+.zenith-skip-link {
+  position: fixed;
+  left: 1rem;
+  top: .75rem;
+  z-index: 1000;
+  transform: translateY(-180%);
+  border-radius: .65rem;
+  background: #f0d2ae;
+  color: #2b2019;
+  padding: .75rem 1rem;
+  font-weight: 600;
+}
+.zenith-skip-link:focus {
+  transform: translateY(0);
+}
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #efd3ac;
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zenith-footer-link { transition: none; }
+}

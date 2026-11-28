@@ -34,10 +34,7 @@ export default function WelcomePage() {
           </div>
         </div>
       </div>
-      <footer className="mt-9 flex flex-wrap gap-5 text-sm text-[#e2cbb7]">
-        <Link href="/privacy" className="hover:underline">Privacy</Link>
-        <Link href="/terms" className="hover:underline">Terms</Link>
-      </footer>
+
     </main>
   );
 }

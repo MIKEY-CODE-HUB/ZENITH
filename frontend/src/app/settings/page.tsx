@@ -15,6 +15,8 @@ export default function SettingsPage() {
   const [idleThreshold, setIdleThreshold] = useState(60);
   const [warningThreshold, setWarningThreshold] = useState(10);
   const [autoStart, setAutoStart] = useState(false);
+  const [activityVisibility, setActivityVisibility] = useState('Room');
+  const [showFocusScore, setShowFocusScore] = useState(true);
   const [cameraVisibility, setCameraVisibility] = useState('Participants');
   const [distractionAlerts, setDistractionAlerts] = useState(true);
   const [appearanceMode, setAppearanceMode] = useState('dark');
@@ -50,6 +52,8 @@ export default function SettingsPage() {
       setWarningThreshold(user.settings.warningThresholdSeconds || 10);
       setAutoStart(user.settings.autoStartTimer || false);
       setCameraVisibility(user.settings.cameraVisibility || 'Participants');
+      setActivityVisibility(['Private', 'Room', 'Public'].includes(user.settings.activityVisibility) ? user.settings.activityVisibility : 'Room');
+      setShowFocusScore(user.settings.showFocusScore !== false);
       setDistractionAlerts(user.settings.distractionAlerts !== false);
       setAppearanceMode(user.settings.appearanceMode || 'dark');
       setCustomThemeUrl(user.settings.customThemeUrl || '');
@@ -73,6 +77,8 @@ export default function SettingsPage() {
         warningThresholdSeconds: warningThreshold,
         autoStartTimer: autoStart,
         cameraVisibility,
+        activityVisibility,
+        showFocusScore,
         distractionAlerts,
         appearanceMode,
         customThemeUrl: media?.url || null,
@@ -124,6 +130,22 @@ export default function SettingsPage() {
 
         <form onSubmit={handleSave} className="space-y-6">
           {saveError && <p role="alert" className="text-sm text-rose-500">{saveError}</p>}
+          <section className="space-y-4 rounded-xl border border-[rgb(var(--tint))]/[0.07] bg-[rgb(var(--panel))] p-5" aria-labelledby="profile-privacy-title">
+            <h2 id="profile-privacy-title" className="text-sm font-semibold">Profile privacy</h2>
+            <label className="block space-y-2 text-sm">
+              <span className="text-[rgb(var(--ink-secondary))]">What other members can see</span>
+              <select value={activityVisibility} onChange={event => setActivityVisibility(event.target.value)} className="block w-full rounded-lg border border-[rgb(var(--tint))]/15 bg-[rgb(var(--panel))] px-3 py-2">
+                <option value="Private">Only me</option>
+                <option value="Room">Community summary</option>
+                <option value="Public">Summary and usual activity</option>
+              </select>
+            </label>
+            <p className="text-xs leading-relaxed text-[rgb(var(--ink-muted))]">Your summary includes focus totals, streaks and achievements. Your task titles, notes and email stay private.</p>
+            <label className="flex items-center justify-between gap-4 rounded-lg border border-[rgb(var(--tint))]/10 p-3 text-sm">
+              <span>Show my focus score to other members</span>
+              <input type="checkbox" checked={showFocusScore} onChange={event => setShowFocusScore(event.target.checked)} className="h-4 w-4 accent-[rgb(var(--action))]" />
+            </label>
+          </section>
           {/* Focus Telemetry Section */}
           <div className="rounded-xl bg-[rgb(var(--panel))] border border-[rgb(var(--tint))]/[0.07] p-5 space-y-5">
             <div className="flex items-center gap-2 border-b border-[rgb(var(--tint))]/[0.06] pb-3">
