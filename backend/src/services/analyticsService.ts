@@ -1,5 +1,12 @@
 import { prisma } from '../config/prisma.js';
 
+function formatLocalDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export class AnalyticsService {
   /**
    * Daily focus summary
@@ -39,7 +46,7 @@ export class AnalyticsService {
       .reduce((acc, s) => acc + s.focusedDuration, 0);
 
     return {
-      date: today.toISOString().split('T')[0],
+      date: formatLocalDateKey(today),
       sessionsCount: sessionsToday.length,
       totalFocusedSeconds,
       totalDistractedSeconds,
@@ -70,7 +77,7 @@ export class AnalyticsService {
       nextD.setDate(d.getDate() + 1);
 
       const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
-      const dateStr = d.toISOString().split('T')[0];
+      const dateStr = formatLocalDateKey(d);
 
       const sessions = await prisma.focusSession.findMany({
         where: {
