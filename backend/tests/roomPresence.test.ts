@@ -10,6 +10,7 @@ import { initializeSocket } from '../src/sockets/socketManager.js';
 
 describe('🌐 Live Rooms, Real-Time Presence & WebRTC Signaling Suite', () => {
   let server: http.Server;
+  let io: ReturnType<typeof initializeSocket>;
   let port: number;
   const users: string[] = [];
   const sockets: ClientSocket[] = [];
@@ -32,7 +33,7 @@ describe('🌐 Live Rooms, Real-Time Presence & WebRTC Signaling Suite', () => {
 
   before(async () => {
     server = http.createServer();
-    initializeSocket(server);
+    io = initializeSocket(server);
     await new Promise<void>((resolve) => {
       server.listen(0, () => {
         const addr = server.address();
@@ -48,8 +49,9 @@ describe('🌐 Live Rooms, Real-Time Presence & WebRTC Signaling Suite', () => {
     sockets.forEach((socket) => socket.disconnect());
     await prisma.user.deleteMany({ where: { id: { in: users } } });
     await new Promise<void>((resolve) => {
-      server.close(() => resolve());
+      io.close(() => resolve());
     });
+    await prisma.$disconnect();
   });
 
   it('should synchronize room presence between multiple desktop peers', async () => {

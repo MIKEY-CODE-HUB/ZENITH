@@ -9,6 +9,8 @@ function createMockResponse() {
   let statusCode = 200;
   let body: any = null;
   const res = {
+    getHeader() { return undefined; },
+    setHeader() { return this; },
     status(code: number) {
       statusCode = code;
       return this;
@@ -113,8 +115,8 @@ describe('Z-32: Room Code Collision Retry (Isolated In-Memory Store)', () => {
     assert.equal(roomCreateCalls.length, 2);
     assert.notEqual(roomCreateCalls[0].data.roomCode, roomCreateCalls[1].data.roomCode);
     assert.equal(response.getBody()?.room.roomCode, roomCreateCalls[1].data.roomCode);
-    assert.equal(participantCreateCalls.length, 1);
-    assert.equal(participantCreateCalls[0].data.roomId, 'room-z32-success');
+    // Creating a room does not admit the host; admission occurs through the join flow.
+    assert.equal(participantCreateCalls.length, 0);
   });
 
   it('does not retry unique constraint errors unrelated to roomCode', async () => {

@@ -44,6 +44,7 @@ function createRoom(scores: number[] = []) {
     defaultMic: false,
     creator: { id: 'user-z31', name: 'Test User', username: 'z31_test', avatarUrl: null },
     participants: [],
+    _count: { participants: 0 },
     focusSessions: scores.map((focusScore) => ({ focusScore })),
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
   };
