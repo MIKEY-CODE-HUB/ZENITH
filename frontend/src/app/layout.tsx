@@ -1,16 +1,24 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/contexts/AuthContext';
-import { SocketProvider } from '@/contexts/SocketContext';
 import { AmbientProvider } from '@/contexts/AmbientContext';
+import { ScenerySurface } from '@/components/ScenerySurface';
 import { Navbar } from '@/components/Navbar';
-import { ExtensionPromptModal } from '@/components/ExtensionPromptModal';
-import { ScenerySelectorModal } from '@/components/ScenerySelectorModal';
-import { AmbientSoundMixer } from '@/components/AmbientSoundMixer';
+import { SiteFooter } from '@/components/SiteFooter';
+import { AmbientDialogs } from '@/components/AmbientDialogs';
 
 export const metadata: Metadata = {
-  title: 'ZENITH | Deep Work, Ambient Study & Distraction Shield',
-  description: 'Aesthetic ambient study space, live accountability rooms, and automated distraction shield.',
+  metadataBase: new URL('https://zenith-dusky-theta.vercel.app'),
+  applicationName: 'Zenith',
+  title: 'Zenith — A quiet place to focus',
+  description: 'Settle into a cozy study space. Set a timer, join a focus room, and make time for what matters.',
+  openGraph: {
+    type: 'website', siteName: 'Zenith', locale: 'en_US',
+    title: 'Zenith — A quiet place to focus',
+    description: 'A personal timer, cozy atmospheres and shared study rooms. Make a little room for your best work.',
+    images: [{ url: '/scenery/rain.webp', width: 506, height: 335, alt: 'A warm study desk beside a rainy window' }],
+  },
+  twitter: { card: 'summary_large_image' },
   icons: {
     icon: '/favicon.svg',
     shortcut: '/favicon.svg',
@@ -24,20 +32,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#09090b] text-zinc-100 antialiased selection:bg-emerald-500 selection:text-black">
+    <html lang="en" className="dark" suppressHydrationWarning>
+      <body className="min-h-screen antialiased selection:bg-emerald-500 selection:text-black">
+        <a href="#main-content" className="zenith-skip-link">Skip to content</a>
         <AuthProvider>
-          <SocketProvider>
-            <AmbientProvider>
-              <div className="flex min-h-screen flex-col">
-                <Navbar />
-                <main className="flex-1">{children}</main>
-                <ExtensionPromptModal />
-                <ScenerySelectorModal />
-                <AmbientSoundMixer />
-              </div>
-            </AmbientProvider>
-          </SocketProvider>
+          <AmbientProvider>
+            <ScenerySurface>
+              <Navbar />
+              <div id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">{children}</div>
+              <SiteFooter />
+              <AmbientDialogs />
+            </ScenerySurface>
+          </AmbientProvider>
         </AuthProvider>
       </body>
     </html>

@@ -1,4 +1,11 @@
 import { Response } from 'express';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { PointService } from '../services/pointService.js';
+import { logger } from '../config/logger.js';
+
+function roomCapacity(room: { category: string; maxParticipants: number }) {
+  return Math.min(room.category === 'INTERACTION' ? 6 : 10, room.maxParticipants);
+}
 import { prisma } from '../config/prisma.js';
 import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 
@@ -24,13 +31,84 @@ function isRoomCodeUniqueConflict(error: unknown): boolean {
   return typeof prismaError.message === 'string' && /roomCode/i.test(prismaError.message);
 }
 
+const hashInvite = (token: string) => createHash('sha256').update(token).digest('hex');
+
+function generateRoomInvite() {
+  const token = randomBytes(32).toString('base64url');
+  const digits = randomBytes(8).toString('hex').toUpperCase();
+  const code = digits.match(/.{4}/g)!.join('-');
+  return {
+    token,
+    code,
+    record: { tokenHash: hashInvite(token), codeHash: hashInvite(digits), expiresAt: new Date(Date.now() + 86_400_000) },
+  };
+}
+
 export class RoomController {
+  public static async getIceServers(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const { roomId } = req.params;
+    const userId = req.user!.userId;
+    try {
+      const member = await prisma.roomParticipant.findFirst({
+        where: { roomId, userId, status: 'ACTIVE', room: { status: 'ACTIVE' } },
+        select: { room: { select: { category: true, roomRestrictions: { where: { userId, expiresAt: { gt: new Date() } }, select: { id: true } } } } },
+      });
+      const paid = member?.room.category !== 'INTERACTION' || await prisma.interactionAuthorization.findFirst({
+        where: { userId, roomId, status: 'ACTIVE', expiresAt: { gt: new Date() } }, select: { id: true },
+      });
+      if (!member || member.room.roomRestrictions.length || !paid) {
+        res.status(403).json({ success: false, error: 'An active room admission is required.' });
+        return;
+      }
+      const urls = (process.env.TURN_URLS ?? '').split(',').map(url => url.trim()).filter(url => /^turns?:[^\s]+$/i.test(url));
+      const secret = process.env.TURN_SHARED_SECRET;
+      const username = `${Math.floor(Date.now() / 1000) + 5 * 60 * 60}:${userId}`;
+      const iceServers = urls.length && secret ? [{
+        urls, username, credential: createHmac('sha1', secret).update(username).digest('base64'),
+      }] : [];
+      res.setHeader('Cache-Control', 'no-store').json({ success: true, iceServers });
+    } catch (error) {
+      logger.error('room.ice_config_failed', { roomId, errorType: error instanceof Error ? error.name : 'unknown' });
+      res.status(500).json({ success: false, error: 'Could not load media relay settings.' });
+    }
+  }
+
+  public static async manageInvite(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const { roomId } = req.params;
+    const userId = req.user!.userId;
+    try {
+      const result = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${roomId}))`;
+        const room = await tx.room.findFirst({
+          where: { id: roomId, creatorId: userId, status: 'ACTIVE' },
+          select: { id: true },
+        });
+        if (!room) return null;
+        if (req.method === 'DELETE') {
+          await tx.roomInvite.deleteMany({ where: { roomId } });
+          return {};
+        }
+        const { token, code, record } = generateRoomInvite();
+        await tx.roomInvite.upsert({ where: { roomId }, create: { roomId, ...record }, update: record });
+        return { token, code, expiresAt: record.expiresAt };
+      });
+      if (!result) {
+        res.status(404).json({ success: false, error: 'Room not found.' });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store').json({ success: true, ...result });
+    } catch (error) {
+      logger.error('room.invite_update_failed', { roomId, errorType: error instanceof Error ? error.name : 'unknown' });
+      res.status(500).json({ success: false, error: 'Could not update the invite.' });
+    }
+  }
+
   public static async getRooms(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const { activity, category, search } = req.query;
 
       const whereClause: any = {
-        isPrivate: false,
+        isPrivate: false, status: 'ACTIVE',
       };
 
       if (category && category !== 'All') {
@@ -56,14 +134,7 @@ export class RoomController {
           creator: {
             select: { id: true, name: true, username: true, avatarUrl: true },
           },
-          participants: {
-            where: { status: 'ACTIVE' },
-            include: {
-              user: {
-                select: { id: true, name: true, username: true, avatarUrl: true },
-              },
-            },
-          },
+          _count: { select: { participants: { where: { status: 'ACTIVE' } } } },
           focusSessions: {
             where: { status: 'COMPLETED' },
             select: { focusScore: true },
@@ -88,13 +159,12 @@ export class RoomController {
           isSharedAtmosphere: room.isSharedAtmosphere,
           roomCode: room.roomCode,
           isPrivate: room.isPrivate,
-          maxParticipants: room.category === 'INTERACTION' ? 6 : Math.min(10, room.maxParticipants || 10),
+          maxParticipants: roomCapacity(room),
           defaultDuration: room.defaultDuration,
           defaultCamera: room.defaultCamera,
           defaultMic: room.defaultMic,
           creator: room.creator,
-          activeParticipantsCount: room.participants.length,
-          participants: room.participants.map((p) => p.user),
+          activeParticipantsCount: room._count.participants,
           averageFocusScore: avgScore,
           createdAt: room.createdAt,
         };
@@ -134,7 +204,9 @@ export class RoomController {
         },
       });
 
-      if (!room) {
+      const canViewPrivateRoom = req.user && room &&
+        (room.creatorId === req.user.userId || room.participants.some(p => p.userId === req.user!.userId));
+      if (!room || (room.isPrivate && !canViewPrivateRoom)) {
         res.status(404).json({ success: false, error: 'Focus room not found' });
         return;
       }
@@ -146,7 +218,7 @@ export class RoomController {
         success: true,
         room: {
           ...room,
-          maxParticipants: room.category === 'INTERACTION' ? 6 : Math.min(10, room.maxParticipants || 10),
+          maxParticipants: roomCapacity(room),
           activeParticipantsCount: room.participants.length,
           averageFocusScore: avgScore,
         },
@@ -174,27 +246,29 @@ export class RoomController {
         mic = false,
       } = req.body;
 
-      if (!name) {
-        res.status(400).json({ success: false, error: 'Room name is required' });
+      if (typeof name !== 'string' || !name.trim() || name.trim().length > 72) {
+        res.status(400).json({ success: false, error: 'Enter a room name of up to 72 characters.' });
+        return;
+      }
+      if (!['EDUCATION', 'EXERCISE', 'SIDE_QUEST', 'INTERACTION'].includes(category)) {
+        res.status(400).json({ success: false, error: 'Unknown room category.' });
         return;
       }
 
       // Hard enforcement: Interaction rooms CANNOT exceed 6 participants; Focus rooms CANNOT exceed 10
       const effectiveCap = category === 'INTERACTION' ? 6 : 10;
-      const finalMaxParticipants = Math.min(effectiveCap, parseInt(maxParticipants, 10) || effectiveCap);
+      const finalMaxParticipants = Math.max(1, Math.min(effectiveCap, parseInt(maxParticipants, 10) || effectiveCap));
 
-      // Generate a fresh room code after any unique-code collision.
-      const prefix = (category === 'INTERACTION' ? 'INT' : name.substring(0, 3)).toUpperCase();
+      const prefix = category === 'INTERACTION' ? 'INT' : name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3) || 'ZTH';
+      const invite = isPrivate || req.path === '/host' ? generateRoomInvite() : null;
+
       let room: any;
-
       for (let attempt = 1; attempt <= MAX_ROOM_CODE_ATTEMPTS; attempt++) {
-        const randomNum = Math.floor(1000 + Math.random() * 9000);
-        const roomCode = prefix + '-' + randomNum;
-
+        const roomCode = `${prefix}-${randomBytes(6).toString('hex').toUpperCase()}`;
         try {
           room = await prisma.room.create({
             data: {
-              name,
+              name: name.trim(),
               description,
               category,
               topic: topic || null,
@@ -204,6 +278,7 @@ export class RoomController {
               creatorId: userId,
               roomCode,
               isPrivate: Boolean(isPrivate),
+              ...(invite ? { invite: { create: invite.record } } : {}),
               maxParticipants: finalMaxParticipants,
               defaultDuration: parseInt(duration, 10) || 50,
               defaultCamera: camera !== undefined ? Boolean(camera) : true,
@@ -217,23 +292,16 @@ export class RoomController {
           });
           break;
         } catch (error) {
-          if (!isRoomCodeUniqueConflict(error) || attempt === MAX_ROOM_CODE_ATTEMPTS) {
-            throw error;
-          }
+          if (!isRoomCodeUniqueConflict(error) || attempt === MAX_ROOM_CODE_ATTEMPTS) throw error;
         }
       }
 
-      // Add host as participant
-      await prisma.roomParticipant.create({
-        data: {
-          roomId: room.id,
-          userId,
-          role: 'HOST',
-          status: 'ACTIVE',
-        },
+      if (invite) res.setHeader('Cache-Control', 'no-store');
+      res.status(201).json({
+        success: true,
+        room,
+        ...(invite ? { invitation: { token: invite.token, code: invite.code, expiresAt: invite.record.expiresAt } } : {}),
       });
-
-      res.status(201).json({ success: true, room });
     } catch (error: any) {
       console.error('Error creating room:', error);
       res.status(500).json({ success: false, error: error.message || 'Failed to create room' });
@@ -243,9 +311,25 @@ export class RoomController {
   public static async joinRoom(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const userId = req.user!.userId;
-      const { roomId } = req.params;
+      const { inviteToken, inviteCode, confirmInteraction } = req.body ?? {};
+      let roomId = req.params.roomId;
+      let codeHash: string | undefined;
+      if (!roomId) {
+        const code = typeof inviteCode === 'string' && inviteCode.length <= 32
+          ? inviteCode.toUpperCase().replace(/[\s-]/g, '') : '';
+        if (!/^[0-9A-F]{16}$/.test(code)) throw new Error('ROOM_NOT_FOUND');
+        codeHash = hashInvite(code);
+        const invite = await prisma.roomInvite.findUnique({ where: { codeHash }, select: { roomId: true } });
+        if (!invite) throw new Error('ROOM_NOT_FOUND');
+        roomId = invite.roomId;
+      }
+      if (inviteToken !== undefined && (typeof inviteToken !== 'string' || !/^[\w-]{43}$/.test(inviteToken))) {
+        res.status(404).json({ success: false, error: 'Invalid or expired room invite.' });
+        return;
+      }
 
       const result = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'membership_' + userId}))`;
         // Concurrency protection: acquire transactional lock on roomId
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${roomId}))`;
 
@@ -254,8 +338,15 @@ export class RoomController {
           include: { participants: { where: { status: 'ACTIVE' } } },
         });
 
-        if (!room) {
-          throw new Error('ROOM_NOT_FOUND');
+        if (!room || room.status !== 'ACTIVE') throw new Error('ROOM_NOT_FOUND');
+        const isAlreadyActive = room.participants.some(p => p.userId === userId);
+        if (codeHash || inviteToken || (room.isPrivate && room.creatorId !== userId && !isAlreadyActive)) {
+          const credential = codeHash ? { codeHash } : inviteToken ? { tokenHash: hashInvite(inviteToken) } : null;
+          const invite = credential && await tx.roomInvite.findFirst({
+            where: { roomId, ...credential, expiresAt: { gt: new Date() } },
+            select: { roomId: true },
+          });
+          if (!invite) throw new Error('ROOM_NOT_FOUND');
         }
 
         // Check active moderation restriction (cooldown from kick)
@@ -275,8 +366,7 @@ export class RoomController {
           throw err;
         }
 
-        const isAlreadyActive = room.participants.some((p) => p.userId === userId);
-        const effectiveCap = room.category === 'INTERACTION' ? 6 : Math.min(10, room.maxParticipants || 10);
+        const effectiveCap = roomCapacity(room);
 
         if (!isAlreadyActive && room.participants.length >= effectiveCap) {
           const err: any = new Error(
@@ -288,6 +378,22 @@ export class RoomController {
           throw err;
         }
 
+        if (room.category === 'INTERACTION') {
+          const authorization = await tx.interactionAuthorization.findFirst({
+            where: { userId, roomId, status: 'ACTIVE', expiresAt: { gt: new Date() } },
+          });
+          if (!authorization) {
+            if ((!inviteToken && !codeHash) || confirmInteraction !== true) {
+              throw new Error('INTERACTION_AUTH_REQUIRED');
+            }
+            await PointService.debitInteractionEntry(tx, userId, room);
+          }
+        }
+        await tx.roomParticipant.updateMany({
+          where: { userId, roomId: { not: roomId }, status: 'ACTIVE' },
+          data: { status: 'LEFT', leftAt: new Date() },
+        });
+
         const participant = await tx.roomParticipant.upsert({
           where: {
             roomId_userId: { roomId, userId },
@@ -295,7 +401,7 @@ export class RoomController {
           update: {
             status: 'ACTIVE',
             leftAt: null,
-            joinedAt: new Date(),
+            ...(isAlreadyActive ? {} : { joinedAt: new Date(), presenceExpiresAt: null }),
           },
           create: {
             roomId,
@@ -313,14 +419,18 @@ export class RoomController {
         return { participant, room };
       });
 
-      res.json({ success: true, participant: result.participant, room: result.room });
+      res.setHeader('Cache-Control', 'no-store').json({ success: true, participant: result.participant, room: result.room });
     } catch (error: any) {
       if (error.message === 'ROOM_NOT_FOUND') {
         res.status(404).json({ success: false, error: 'Room not found' });
+      } else if (error.message?.startsWith('INSUFFICIENT_POINTS')) {
+        res.status(402).json({ success: false, error: 'You need weekly points to enter this room.' });
+      } else if (error.message === 'INTERACTION_AUTH_REQUIRED') {
+        res.status(402).json({ success: false, error: 'Confirm the Interaction entry cost first.' });
       } else if (error.code === 'ROOM_RESTRICTED') {
         res.status(403).json({ success: false, error: error.message, restricted: true });
       } else if (error.code === 'ROOM_FULL') {
-        res.status(400).json({ success: false, error: error.message });
+        res.status(409).json({ success: false, error: error.message });
       } else {
         res.status(500).json({ success: false, error: error.message || 'Failed to join room' });
       }
@@ -333,10 +443,19 @@ export class RoomController {
       const { category = 'EDUCATION', activityType = 'Deep Focus', atmosphere = 'Rainy Window' } = req.body;
 
       const upperCategory = String(category).toUpperCase();
+      if (!['EDUCATION', 'EXERCISE', 'SIDE_QUEST', 'INTERACTION'].includes(upperCategory)) {
+        res.status(400).json({ success: false, error: 'Unknown room category' });
+        return;
+      }
+      if (upperCategory === 'INTERACTION' && req.body.confirmInteraction !== true) {
+        res.status(402).json({ success: false, error: 'Confirm the Interaction entry cost first.' });
+        return;
+      }
       const effectiveCap = upperCategory === 'INTERACTION' ? 6 : 10;
 
       // Atomic allocation transaction
       const allocateTransaction = () => prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'membership_' + userId}))`;
         // Concurrency protection: serialize category allocation atomically
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'alloc_' + upperCategory}))`;
 
@@ -348,6 +467,7 @@ export class RoomController {
             room: {
               category: upperCategory,
               status: 'ACTIVE',
+              isPrivate: false,
             },
           },
           include: {
@@ -365,11 +485,18 @@ export class RoomController {
         });
 
         // Idempotent recovery: if user is already active in a room of this category, return it immediately
-        if (activeMembership && activeMembership.room) {
+        if (activeMembership && activeMembership.room && !await tx.roomRestriction.findFirst({
+          where: { userId, roomId: activeMembership.roomId, expiresAt: { gt: new Date() } },
+          select: { id: true },
+        })) {
+          if (upperCategory === 'INTERACTION') {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${activeMembership.roomId}))`;
+            await PointService.debitInteractionEntry(tx, userId, activeMembership.room);
+          }
           return {
             room: {
               ...activeMembership.room,
-              maxParticipants: effectiveCap,
+              maxParticipants: roomCapacity(activeMembership.room),
               activeParticipantsCount: activeMembership.room.participants.length,
               participants: activeMembership.room.participants.map((p) => p.user),
             },
@@ -412,25 +539,22 @@ export class RoomController {
         });
         const restrictedRoomIds = new Set(activeRestrictions.map((r) => r.roomId));
 
-        // Prioritize rooms that already have occupants (< effectiveCap) first to fill existing capacity,
-        // followed by empty rooms (0 occupants), excluding restricted rooms
+        // Greedily fill the fullest eligible room first. Use stable tie-breakers.
         const eligibleRooms = candidateRooms
-          .filter((r) => !restrictedRoomIds.has(r.id) && r.participants.length < effectiveCap)
-          .sort((a, b) => {
-            if (a.participants.length > 0 && b.participants.length === 0) return -1;
-            if (a.participants.length === 0 && b.participants.length > 0) return 1;
-            return b.participants.length - a.participants.length;
-          });
+          .filter((room) => !restrictedRoomIds.has(room.id) && room.participants.length < roomCapacity(room))
+          .sort((a, b) => b.participants.length - a.participants.length ||
+            a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
 
         let selectedRoom: any = null;
 
         for (const candidate of eligibleRooms) {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${candidate.id}))`;
           // Re-verify atomic count inside transaction to prevent concurrency overfill
           const currentCount = await tx.roomParticipant.count({
             where: { roomId: candidate.id, status: 'ACTIVE' },
           });
 
-          if (currentCount < effectiveCap) {
+          if (currentCount < roomCapacity(candidate)) {
             selectedRoom = candidate;
             break;
           }
@@ -443,7 +567,7 @@ export class RoomController {
           const roomPrefix = upperCategory === 'INTERACTION' ? 'INT' : upperCategory.substring(0, 3);
           const roomCount = await tx.room.count({ where: { category: upperCategory } });
           const roomNumber = roomCount + 1;
-          const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+          const randomSuffix = randomUUID().slice(0, 8).toUpperCase();
           const roomCode = `${roomPrefix}-${randomSuffix}`;
           const roomName = `${upperCategory === 'EDUCATION' ? 'SEM' : upperCategory} Room #${roomNumber}`;
 
@@ -469,6 +593,10 @@ export class RoomController {
           });
         }
 
+        if (upperCategory === 'INTERACTION') {
+          await PointService.debitInteractionEntry(tx, userId, selectedRoom);
+        }
+
         // 4. Allocate user to the selected room
         const participant = await tx.roomParticipant.upsert({
           where: {
@@ -478,6 +606,7 @@ export class RoomController {
             status: 'ACTIVE',
             leftAt: null,
             joinedAt: new Date(),
+            presenceExpiresAt: null,
           },
           create: {
             roomId: selectedRoom.id,
@@ -501,7 +630,7 @@ export class RoomController {
         return {
           room: {
             ...selectedRoom,
-            maxParticipants: effectiveCap,
+            maxParticipants: roomCapacity(selectedRoom),
             activeParticipantsCount: activeParticipants.length,
             participants: activeParticipants.map((p) => p.user),
           },
@@ -524,6 +653,11 @@ export class RoomController {
         }
       }
 
+      logger.info('matchmaking.allocated', {
+        requestId: res.getHeader('x-request-id'), userId, category: upperCategory,
+        roomId: allocation.room.id, occupancy: allocation.room.activeParticipantsCount,
+        created: allocation.isNew, reusedMembership: allocation.alreadyMember,
+      });
       res.json({
         success: true,
         room: allocation.room,
@@ -532,8 +666,14 @@ export class RoomController {
         alreadyMember: allocation.alreadyMember,
       });
     } catch (error: any) {
-      console.error('Error in allocateRoom:', error);
-      res.status(500).json({ success: false, error: error.message || 'Matchmaking allocation failed' });
+      const insufficient = error.message?.startsWith('INSUFFICIENT_POINTS');
+      logger.warn('matchmaking.failed', {
+        requestId: res.getHeader('x-request-id'),
+        code: insufficient ? 'INSUFFICIENT_POINTS' : error.code || error.name,
+      });
+      res.status(insufficient ? 402 : 500).json({
+        success: false, error: insufficient ? error.message : 'Matchmaking failed. Please retry.',
+      });
     }
   }
 
@@ -543,6 +683,8 @@ export class RoomController {
       const { roomId } = req.params;
 
       await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'membership_' + userId}))`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${roomId}))`;
         await tx.roomParticipant.updateMany({
           where: { roomId, userId, status: 'ACTIVE' },
           data: { status: 'LEFT', leftAt: new Date() },
