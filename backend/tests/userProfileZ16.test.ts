@@ -159,21 +159,18 @@ describe('Z-16: Profile API Sensitive Field Sanitization (Isolated In-Memory Sto
     assert.strictEqual(body.profile.name, 'Ada Lovelace');
     assert.strictEqual(body.profile.username, 'ada_lovelace');
     assert.strictEqual(body.profile.email, 'ada@zenith.test');
-    assert.strictEqual(body.profile.phoneNumber, '+15551234567');
-    assert.strictEqual(body.profile.googleId, 'google-sub-ada');
-    assert.strictEqual(body.profile.isEmailVerified, true);
-    assert.strictEqual(body.profile.isPhoneVerified, true);
     assert.strictEqual(body.profile.avatarUrl, 'https://example.test/ada.png');
     assert.strictEqual(body.profile.preferredActivity, 'Coding');
     assert.strictEqual(body.profile.typicalDuration, 50);
-    assert.strictEqual(body.profile.cameraAccountability, true);
-    assert.strictEqual(body.profile.distractionWarnings, true);
-    assert.strictEqual(body.profile.streakTracking, true);
     assert.strictEqual(body.profile.createdAt, createdAt);
-    assert.strictEqual(body.profile.updatedAt, updatedAt);
     assert.deepStrictEqual(body.profile.settings, record.settings);
     assert.deepStrictEqual(body.profile.userAchievements, record.userAchievements);
-    assert.strictEqual(body.profile.focusSessions.length, 6);
+
+    // Account-only fields and the full session relation are excluded by the profile allowlist.
+    for (const field of ['phoneNumber', 'googleId', 'isEmailVerified', 'isPhoneVerified',
+      'cameraAccountability', 'distractionWarnings', 'streakTracking', 'updatedAt', 'focusSessions']) {
+      assert.equal(Object.hasOwn(body.profile, field), false);
+    }
 
     // Computed statistics preserved
     assert.strictEqual(body.profile.currentStreak, 4);
