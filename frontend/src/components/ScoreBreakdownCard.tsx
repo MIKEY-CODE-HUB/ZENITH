@@ -77,6 +77,13 @@ export function ScoreBreakdownCard({ breakdown, focusStreak }: ScoreBreakdownCar
           </div>
         )}
 
+        {breakdown.blockAttemptPenalty > 0 && (
+          <div className="flex items-center justify-between p-2.5 rounded-lg bg-rose-500/[0.04] border border-rose-500/20 text-rose-400">
+            <span>Blocked Distraction Attempts</span>
+            <span className="font-mono font-semibold">-{breakdown.blockAttemptPenalty}</span>
+          </div>
+        )}
+
         <div className="pt-2 border-t border-white/[0.06]" />
 
         <div className="flex items-center justify-between p-3.5 rounded-lg bg-white/[0.03] border border-white/[0.08]">

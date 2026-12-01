@@ -175,7 +175,24 @@ export function StartSessionModal({ isOpen, onClose, availableRooms = [] }: Star
       if (res.success && res.session) {
         sessionStorage.setItem('active_session_id', res.session.id);
         if (protectionEnabled) {
-          await api.activateBlocker(res.session.id, 'STRICT').catch(() => {});
+          const blockerRes = await api.activateBlocker(res.session.id, 'STRICT').catch(() => null);
+          if (blockerRes?.success) {
+            if (blockerRes.blockerToken) {
+              sessionStorage.setItem('blocker_token', blockerRes.blockerToken);
+            }
+            if (typeof window !== 'undefined') {
+              window.postMessage(
+                {
+                  type: 'ZENITH_BLOCKER_ACTIVATE',
+                  focusSessionId: res.session.id,
+                  blockerToken: blockerRes.blockerToken,
+                  mode: 'STRICT',
+                  config: blockerRes.config,
+                },
+                '*'
+              );
+            }
+          }
         }
         onClose();
         router.push(`/focus/${targetRoomId || res.session.id}`);

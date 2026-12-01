@@ -113,6 +113,7 @@ export default function LiveRoomPage() {
   const [controlsVisible, setControlsVisible] = useState(true);
   const idleTimerRef = useRef<NodeJS.Timeout | null>(null);
   const handleEndSessionRef = useRef<(() => Promise<void>) | null>(null);
+  const isEndingRef = useRef<boolean>(false);
 
   const isInteractionRoom = category === 'INTERACTION';
 
@@ -172,6 +173,10 @@ export default function LiveRoomPage() {
           setActivityName(res.room.activityType || 'Deep Focus');
           if (res.room.atmosphere) {
             setCurrentAtmosphere(getAtmosphereById(res.room.atmosphere));
+          }
+          if (!sessionStorage.getItem('active_session_duration') && res.room.defaultDuration) {
+            setPlannedMinutes(res.room.defaultDuration);
+            setRemainingSeconds(res.room.defaultDuration * 60);
           }
         }
       } catch (err) {
@@ -381,6 +386,8 @@ export default function LiveRoomPage() {
 
   // End Session and Save Truth Records
   const handleEndSession = useCallback(async () => {
+    if (isEndingRef.current) return;
+    isEndingRef.current = true;
     try {
       setEnding(true);
 
@@ -388,10 +395,14 @@ export default function LiveRoomPage() {
         window.postMessage({ type: 'ZENITH_ROOM_ENDED' }, '*');
         localStorage.removeItem('zenith_shield_active');
         localStorage.removeItem('zenith_shield_url');
+        sessionStorage.removeItem('active_session_duration');
+        sessionStorage.removeItem('active_session_category');
+        sessionStorage.removeItem('active_session_activity');
+        sessionStorage.removeItem('blocker_token');
       }
 
       if (sessionId) {
-        const res = await api.endSession(sessionId, {
+        await api.endSession(sessionId, {
           focusedDuration: focusedSeconds,
           distractedDuration: distractedSeconds,
           idleDuration: idleSeconds,
@@ -407,6 +418,7 @@ export default function LiveRoomPage() {
       }
     } catch (err) {
       console.error('End session error:', err);
+      sessionStorage.removeItem('active_session_id');
       router.push('/dashboard');
     }
   }, [sessionId, focusedSeconds, distractedSeconds, idleSeconds, tabSwitchCount, warningCount, longestFocusStreak, router]);
