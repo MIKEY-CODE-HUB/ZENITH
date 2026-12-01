@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ParticipantPresence } from '@/lib/types';
 import { CameraOff, Mic, MicOff, Maximize2, Minimize2, User as UserIcon, Flag } from 'lucide-react';
 
@@ -8,7 +8,7 @@ export type VideoLayoutMode = 'footer' | 'header' | 'middle' | 'scattered';
 
 interface AdaptiveVideoGalleryProps {
   layoutMode: VideoLayoutMode;
-  localVideoRef: React.RefObject<HTMLVideoElement>;
+  localStream: MediaStream | null;
   isCameraOn: boolean;
   isMicOn: boolean;
   isLocalSpeaking: boolean;
@@ -16,6 +16,7 @@ interface AdaptiveVideoGalleryProps {
   participants: ParticipantPresence[];
   remoteStreams: Map<string, MediaStream>;
   isInteractionRoom?: boolean;
+  voiceVolume: number;
   onReportPeer?: (peer: ParticipantPresence) => void;
 }
 
@@ -35,7 +36,7 @@ const SCATTERED_COORDINATES = [
 
 export function AdaptiveVideoGallery({
   layoutMode,
-  localVideoRef,
+  localStream,
   isCameraOn,
   isMicOn,
   isLocalSpeaking,
@@ -43,9 +44,15 @@ export function AdaptiveVideoGallery({
   participants,
   remoteStreams,
   isInteractionRoom = false,
+  voiceVolume,
   onReportPeer,
 }: AdaptiveVideoGalleryProps) {
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
+
+  const attachLocalVideo = useCallback((video: HTMLVideoElement | null) => {
+    if (video) video.srcObject = localStream;
+  }, [localStream]);
+  const hasLocalVideo = isCameraOn && Boolean(localStream?.getVideoTracks().length);
 
   // Combine local user and remote peers up to 10
   const remotePeers = participants.filter((p) => p.userId !== user?.id);
@@ -66,9 +73,9 @@ export function AdaptiveVideoGallery({
           : 'border-white/15 bg-black/45'
       }`}
     >
-      {isCameraOn ? (
+      {hasLocalVideo ? (
         <video
-          ref={localVideoRef}
+          ref={attachLocalVideo}
           autoPlay
           playsInline
           muted
@@ -83,7 +90,7 @@ export function AdaptiveVideoGallery({
           />
           <div className="flex items-center gap-1 text-[10px] text-zinc-400">
             <CameraOff className="h-3 w-3" />
-            <span className="hidden sm:inline">Camera Off</span>
+            <span className="hidden sm:inline">{isCameraOn ? "Starting camera…" : "Camera off"}</span>
           </div>
         </div>
       )}
@@ -91,7 +98,7 @@ export function AdaptiveVideoGallery({
       {/* Tile Glass Badge */}
       <div className="absolute bottom-1 inset-x-1 flex items-center justify-between text-[10px] px-1.5 py-0.5 rounded-md bg-black/70 backdrop-blur-sm border border-white/10">
         <span className="font-semibold text-white truncate max-w-[80px]">
-          {user?.name?.split(' ')[0] || 'You'} (You)
+          {user?.name ? `${user.name.split(' ')[0]} (You)` : 'You'}
         </span>
         {isInteractionRoom && (
           <div className="flex items-center gap-1">
@@ -105,7 +112,7 @@ export function AdaptiveVideoGallery({
 
   const renderRemoteTile = (peer: ParticipantPresence, index: number) => {
     const remoteStream = remoteStreams.get(peer.socketId);
-    const peerHasVideo = peer.cameraOn && Boolean(remoteStream);
+    const peerHasVideo = peer.cameraOn && Boolean(remoteStream?.getVideoTracks().length);
 
     return (
       <div
@@ -116,18 +123,21 @@ export function AdaptiveVideoGallery({
             : 'border-white/15 bg-black/45'
         }`}
       >
-        {peerHasVideo ? (
+        {remoteStream && (
           <video
             autoPlay
             playsInline
             ref={(el) => {
+              if (el) el.volume = voiceVolume / 100;
               if (el && remoteStream && el.srcObject !== remoteStream) {
                 el.srcObject = remoteStream;
               }
             }}
-            className="w-full h-full object-cover"
+            muted={!isInteractionRoom}
+            className={peerHasVideo ? "w-full h-full object-cover" : "hidden"}
           />
-        ) : (
+        )}
+        {!peerHasVideo && (
           <div className="w-full h-full flex flex-col items-center justify-center bg-black/60 text-zinc-400 p-2">
             <img
               src={peer.avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${peer.username || `peer-${index}`}`}
@@ -136,7 +146,7 @@ export function AdaptiveVideoGallery({
             />
             <div className="flex items-center gap-1 text-[10px] text-zinc-400">
               <CameraOff className="h-3 w-3" />
-              <span className="hidden sm:inline">Camera Off</span>
+              <span>{peer.reconnecting ? 'Reconnecting…' : peer.cameraOn ? 'Connecting video…' : 'Camera off'}</span>
             </div>
           </div>
         )}

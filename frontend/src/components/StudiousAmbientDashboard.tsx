@@ -2,40 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAmbient } from '@/contexts/AmbientContext';
-import { api } from '@/lib/api';
 import { formatSeconds } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
-import {
-  Play,
-  Pause,
-  RotateCcw,
-  Volume2,
-  VolumeX,
-  Sparkles,
-  Maximize2,
-  Minimize2,
-  Image as ImageIcon,
-  Shield,
-  ShieldAlert,
-  CheckCircle2,
-  Plus,
-  Trash2,
-  Flame,
-  Clock,
-  LayoutDashboard,
-  Check,
-} from 'lucide-react';
+import { Play, Pause, RotateCcw, Clock, Maximize2, Minimize2, Image as ImageIcon, Shield, CheckCircle2, Plus, Trash2, Flame, LayoutDashboard, Check } from 'lucide-react';
 
 export function StudiousAmbientDashboard({ onSwitchToStandardView }: { onSwitchToStandardView: () => void }) {
   const router = useRouter();
   const {
     currentScenery,
     setIsSceneryModalOpen,
-    setIsSoundModalOpen,
-    isPlayingSound,
-    toggleSound,
-    activeSound,
-    volume,
     isZenMode,
     toggleZenMode,
   } = useAmbient();
@@ -53,10 +28,6 @@ export function StudiousAmbientDashboard({ onSwitchToStandardView }: { onSwitchT
   const [intention, setIntention] = useState('');
   const [tasks, setTasks] = useState<{ id: string; text: string; done: boolean }[]>([]);
   const [newTaskText, setNewTaskText] = useState('');
-
-  // Shield Blocker Status
-  const [isShieldActive, setIsShieldActive] = useState<boolean>(false);
-  const [shieldLoading, setShieldLoading] = useState<boolean>(false);
 
   // Clock Ticker
   useEffect(() => {
@@ -90,38 +61,6 @@ export function StudiousAmbientDashboard({ onSwitchToStandardView }: { onSwitchT
       if (savedTasks) setTasks(JSON.parse(savedTasks));
     } catch (e) {}
   }, []);
-
-  // Poll Blocker Status
-  useEffect(() => {
-    async function checkBlocker() {
-      try {
-        const res = await api.getBlockerStatus();
-        if (res.success) {
-          setIsShieldActive(res.status === 'ACTIVE');
-        }
-      } catch (e) {}
-    }
-    checkBlocker();
-    const interval = setInterval(checkBlocker, 4000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const handleToggleShield = async () => {
-    try {
-      setShieldLoading(true);
-      if (isShieldActive) {
-        await api.deactivateBlocker('');
-        setIsShieldActive(false);
-      } else {
-        await api.activateBlocker('', 'STRICT');
-        setIsShieldActive(true);
-      }
-    } catch (e) {
-      console.error('Failed to toggle shield:', e);
-    } finally {
-      setShieldLoading(false);
-    }
-  };
 
   const handleIntentionChange = (val: string) => {
     setIntention(val);
@@ -204,48 +143,27 @@ export function StudiousAmbientDashboard({ onSwitchToStandardView }: { onSwitchT
             <span>{currentScenery.name}</span>
           </button>
 
-          {/* Soundscape Trigger */}
-          <button
-            onClick={() => setIsSoundModalOpen(true)}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-xl border text-xs font-medium transition-all shadow-sm ${
-              isPlayingSound
-                ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300'
-                : 'bg-black/40 hover:bg-black/60 border-white/10 text-zinc-200 hover:border-white/20'
-            }`}
-          >
-            {isPlayingSound ? (
-              <Volume2 className="h-3.5 w-3.5 text-emerald-400 animate-pulse" />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
-            )}
-            <span className="capitalize">{activeSound} ({Math.round(volume * 100)}%)</span>
-          </button>
         </div>
 
         {/* Right: Shield Blocker + Mode Controls */}
         <div className="flex items-center gap-2.5">
-          {/* Master Shield Toggle */}
           <button
-            onClick={handleToggleShield}
-            disabled={shieldLoading}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full backdrop-blur-xl border text-xs font-medium transition-all shadow-sm ${
-              isShieldActive
-                ? 'bg-rose-500/20 border-rose-500/40 text-rose-300 shadow-rose-950/40'
-                : 'bg-black/40 hover:bg-black/60 border-white/10 text-zinc-300 hover:border-white/20'
-            }`}
+            type="button"
+            onClick={() => router.push('/blocker')}
+            className="flex items-center gap-2 rounded-full border border-white/10 bg-black/40 px-3.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-black/60"
           >
-            <Shield className={`h-3.5 w-3.5 ${isShieldActive ? 'text-rose-400' : 'text-zinc-400'}`} />
-            <span>{isShieldActive ? 'Distraction Shield Active' : 'Shield Idle'}</span>
+            <Shield className="h-3.5 w-3.5" />
+            <span>Distraction Shield</span>
           </button>
 
           {/* Switch View to Standard Linear Dashboard */}
           <button
             onClick={onSwitchToStandardView}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-xl border border-white/10 text-xs font-medium text-zinc-300 hover:text-white transition-all hover:border-white/20"
-            title="Switch to telemetry metrics view"
+            title="See your sessions and progress"
           >
             <LayoutDashboard className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Telemetry</span>
+            <span className="hidden sm:inline">My progress</span>
           </button>
 
           {/* Fullscreen Zen Mode */}

@@ -4,22 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
 import { Sidebar } from '@/components/Sidebar';
 import { formatMinutesHuman } from '@/lib/utils';
-import {
-  BarChart3,
-  Clock,
-  Flame,
-  Award,
-  ShieldCheck,
-  TrendingUp,
-  Sparkles,
-  Zap,
-  Target,
-  Trophy,
-  Calendar,
-  Layers,
-  ArrowUpRight,
-  ShieldAlert,
-} from 'lucide-react';
+import { BarChart3, Clock, Flame, Award, ShieldCheck, TrendingUp, Zap, Target, Trophy, Calendar, Layers, ArrowUpRight, ShieldAlert } from 'lucide-react';
 
 interface RewardingData {
   overview: {
@@ -116,7 +101,7 @@ export default function AnalyticsPage() {
               window: 'Calibration in progress',
               avgScore: 0,
               recommendation:
-                'Complete your first focus block in any room to begin tracking genuine deep work telemetry.',
+                'Finish a session and you’ll start to see your patterns here.',
             },
           });
         }
@@ -141,7 +126,7 @@ export default function AnalyticsPage() {
   const maxDayMinutes = Math.max(...days.map((d) => d.focusedMinutes), 60);
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] bg-[#09090b] text-zinc-100">
+    <div className="flex min-h-[calc(100vh-4rem)] text-zinc-100">
       <Sidebar />
 
       <main className="flex-1 p-5 sm:p-8 max-w-6xl mx-auto space-y-7">
@@ -149,13 +134,13 @@ export default function AnalyticsPage() {
         <div className="border-b border-white/[0.06] pb-5">
           <div className="flex items-center gap-2 text-xs font-medium text-emerald-400 mb-1">
             <BarChart3 className="h-3.5 w-3.5" />
-            <span>Honest Telemetry & Verified Performance</span>
+            <span>A look at your time</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight">
-            Focus Analytics
+            Your progress
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Do the work. See the truth. Build consistency. Here is where your focus actually went.
+            See what you’ve been making time for, one session at a time.
           </p>
         </div>
 
@@ -167,14 +152,14 @@ export default function AnalyticsPage() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-white">Week-over-Week Momentum</span>
+                <span className="text-sm font-semibold text-white">This week and last week</span>
                 <span className="px-2 py-0.5 rounded-xl text-xs font-bold font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                   {wow?.percentDelta || '0%'}
                 </span>
               </div>
               <p className="text-xs text-zinc-400 mt-0.5">
                 {(wow?.thisWeekMinutes || 0) === 0 && (wow?.lastWeekMinutes || 0) === 0
-                  ? 'No baseline recorded yet. Complete your first focus session to start tracking week-over-week momentum.'
+                  ? 'Your first session will give you a starting point.'
                   : wow?.isImprovement
                   ? `Solid improvement: you have focused ${formatMinutesHuman(wow.thisWeekMinutes)} this week, outpacing last week's baseline.`
                   : `Focus volume is tracking steadily at ${formatMinutesHuman(wow?.thisWeekMinutes || 0)}.`}
@@ -191,7 +176,7 @@ export default function AnalyticsPage() {
 
         {/* 2. FOCUS OVERVIEW STRIP (4 Key Metrics) */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.07] space-y-1">
+          <div className="p-4 rounded-xl cozy-glass border border-white/[0.07] space-y-1">
             <div className="flex items-center justify-between text-xs text-zinc-400 font-medium">
               <span>Total Focus Time</span>
               <Clock className="h-3.5 w-3.5 text-zinc-400" />
@@ -199,10 +184,10 @@ export default function AnalyticsPage() {
             <p className="text-2xl font-semibold text-white tracking-tight font-mono">
               {formatMinutesHuman(overview?.totalFocusedMinutes || 0)}
             </p>
-            <p className="text-[11px] text-zinc-500">Verified session duration</p>
+            <p className="text-[11px] text-zinc-500">Time spent in your sessions</p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.07] space-y-1">
+          <div className="p-4 rounded-xl cozy-glass border border-white/[0.07] space-y-1">
             <div className="flex items-center justify-between text-xs text-zinc-400 font-medium">
               <span>Completed Sessions</span>
               <Target className="h-3.5 w-3.5 text-zinc-400" />
@@ -210,10 +195,10 @@ export default function AnalyticsPage() {
             <p className="text-2xl font-semibold text-white tracking-tight font-mono">
               {overview?.totalSessions || 0}
             </p>
-            <p className="text-[11px] text-zinc-500">Rooms fully completed</p>
+            <p className="text-[11px] text-zinc-500">Sessions you finished</p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.07] space-y-1">
+          <div className="p-4 rounded-xl cozy-glass border border-white/[0.07] space-y-1">
             <div className="flex items-center justify-between text-xs text-zinc-400 font-medium">
               <span>Avg Session Length</span>
               <Layers className="h-3.5 w-3.5 text-zinc-400" />
@@ -224,7 +209,7 @@ export default function AnalyticsPage() {
             <p className="text-[11px] text-zinc-500">Target: 45-60 minutes</p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.07] space-y-1">
+          <div className="p-4 rounded-xl cozy-glass border border-white/[0.07] space-y-1">
             <div className="flex items-center justify-between text-xs text-zinc-400 font-medium">
               <span>Focus Rate</span>
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
@@ -242,11 +227,11 @@ export default function AnalyticsPage() {
         </div>
 
         {/* 3. DAY-OF-WEEK DISTRIBUTION (Monday - Sunday Bar Graph) */}
-        <div className="p-6 rounded-2xl bg-[#121215] border border-white/[0.08] space-y-5">
+        <div className="p-6 rounded-2xl cozy-glass border border-white/[0.08] space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
             <div>
-              <h2 className="text-sm font-semibold text-white">Day-of-Week Distribution</h2>
-              <p className="text-xs text-zinc-400 mt-0.5">Focus time aggregated by weekday (Monday to Sunday)</p>
+              <h2 className="text-sm font-semibold text-white">Your week, day by day</h2>
+              <p className="text-xs text-zinc-400 mt-0.5">The time you spent focusing each day.</p>
             </div>
             <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono">
               <Calendar className="h-3.5 w-3.5 text-emerald-400" />
@@ -299,13 +284,13 @@ export default function AnalyticsPage() {
         {/* 4. STREAKS & PERSONAL RECORDS (2 Columns) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Consistency & Streaks Card */}
-          <div className="p-6 rounded-2xl bg-[#121215] border border-white/[0.08] space-y-4">
+          <div className="p-6 rounded-2xl cozy-glass border border-white/[0.08] space-y-4">
             <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
               <div className="flex items-center gap-2">
                 <Flame className="h-4 w-4 text-amber-400" />
                 <h2 className="text-sm font-semibold text-white">Consistency & Streaks</h2>
               </div>
-              <span className="text-[11px] font-mono text-zinc-500">Daily verification</span>
+              <span className="text-[11px] font-mono text-zinc-500">Days you showed up</span>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -329,18 +314,18 @@ export default function AnalyticsPage() {
             </div>
 
             <p className="text-xs text-zinc-400 leading-relaxed pt-1">
-              Consistency is non-negotiable. Reaching a 7-day focus streak unlocks the <strong>Deep Focus Tier</strong> and exempts you from weekly point decay.
+              A little time each day adds up. A 7-day streak unlocks the <strong>Deep Focus level</strong> and exempts you from weekly point decay.
             </p>
           </div>
 
           {/* Personal Records Card */}
-          <div className="p-6 rounded-2xl bg-[#121215] border border-white/[0.08] space-y-4">
+          <div className="p-6 rounded-2xl cozy-glass border border-white/[0.08] space-y-4">
             <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
               <div className="flex items-center gap-2">
                 <Trophy className="h-4 w-4 text-amber-400" />
                 <h2 className="text-sm font-semibold text-white">Personal Records</h2>
               </div>
-              <span className="text-[11px] font-mono text-zinc-500">Lifetime peaks</span>
+              <span className="text-[11px] font-mono text-zinc-500">Your best so far</span>
             </div>
 
             <div className="space-y-2.5">
@@ -375,7 +360,7 @@ export default function AnalyticsPage() {
                   <Zap className="h-4 w-4 text-amber-400" />
                   <div>
                     <p className="text-xs font-medium text-zinc-200">Best Week Total</p>
-                    <p className="text-[10px] text-zinc-500">Peak weekly volume</p>
+                    <p className="text-[10px] text-zinc-500">Your most focused week</p>
                   </div>
                 </div>
                 <span className="text-sm font-bold font-mono text-white">
@@ -388,20 +373,20 @@ export default function AnalyticsPage() {
 
         {/* 5. TOP DISTRACTION SOURCES & BEHAVIORAL INSIGHT (2 Columns) */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-          {/* Top Distraction Sources Breakdown (5 cols) */}
-          <div className="md:col-span-5 p-6 rounded-2xl bg-[#121215] border border-white/[0.08] space-y-4">
+          {/* What pulled you away Breakdown (5 cols) */}
+          <div className="md:col-span-5 p-6 rounded-2xl cozy-glass border border-white/[0.08] space-y-4">
             <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-rose-400" />
-                <h2 className="text-sm font-semibold text-white">Top Distraction Sources</h2>
+                <h2 className="text-sm font-semibold text-white">What pulled you away</h2>
               </div>
               <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full font-medium">
-                Shield Intercepted
+                Blocked by Shield
               </span>
             </div>
 
             <p className="text-xs text-zinc-400">
-              Domains most frequently attempted while focus sessions were active:
+              Sites you tried to open during a focus session:
             </p>
 
             <div className="space-y-3 pt-1">
@@ -425,22 +410,22 @@ export default function AnalyticsPage() {
           </div>
 
           {/* Personalized Cognitive Insight Card (7 cols) */}
-          <div className="md:col-span-7 p-6 rounded-2xl bg-[#121215] border border-white/[0.08] space-y-4 flex flex-col justify-between">
+          <div className="md:col-span-7 p-6 rounded-2xl cozy-glass border border-white/[0.08] space-y-4 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-emerald-400" />
-                  <h2 className="text-sm font-semibold text-white">Personalized Focus Pattern</h2>
+                  <Clock className="h-4 w-4 text-emerald-400" />
+                  <h2 className="text-sm font-semibold text-white">When you tend to focus</h2>
                 </div>
                 <span className="text-[11px] font-mono text-emerald-400/90">
-                  {overview && overview.totalSessions > 0 ? `${insight?.avgScore || 0}% avg efficiency` : 'Awaiting data'}
+                  {overview && overview.totalSessions > 0 ? `${insight?.avgScore || 0}% average focus score` : 'No sessions yet'}
                 </span>
               </div>
 
               <div className="mt-4 p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] space-y-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
                   <Clock className="h-3.5 w-3.5" />
-                  <span>Optimal Focus Window: {overview && overview.totalSessions > 0 ? (insight?.window || 'Afternoon') : (insight?.window || 'Awaiting Data')}</span>
+                  <span>Your usual focus time: {overview && overview.totalSessions > 0 ? (insight?.window || 'Afternoon') : (insight?.window || 'No sessions yet')}</span>
                 </div>
                 <p className="text-xs text-zinc-300 leading-relaxed">
                   {insight?.recommendation}
@@ -449,8 +434,8 @@ export default function AnalyticsPage() {
             </div>
 
             <div className="pt-4 border-t border-white/[0.06] flex items-center justify-between text-xs text-zinc-400">
-              <span>Calculated from your verified session history</span>
-              <span className="text-white font-medium">True Productivity Telemetry</span>
+              <span>Based on your past sessions</span>
+              <span className="text-white font-medium">Your time, at a glance</span>
             </div>
           </div>
         </div>

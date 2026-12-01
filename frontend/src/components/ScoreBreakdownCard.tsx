@@ -32,8 +32,8 @@ export function ScoreBreakdownCard({ breakdown, focusStreak }: ScoreBreakdownCar
             <Award className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-xs font-semibold text-white">Score Calculation</h3>
-            <p className="text-[11px] text-zinc-400">Telemetry-based scoring model</p>
+            <h3 className="text-xs font-semibold text-white">How your score adds up</h3>
+            <p className="text-[11px] text-zinc-400">Based on the time and interruptions recorded in this session</p>
           </div>
         </div>
 
@@ -45,34 +45,34 @@ export function ScoreBreakdownCard({ breakdown, focusStreak }: ScoreBreakdownCar
       {/* Scoring Flow Items */}
       <div className="space-y-2 text-xs">
         <div className="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
-          <span className="text-zinc-300">Base Focus Score (Focus Time / Target)</span>
+          <span className="text-zinc-300">Time focused toward your goal</span>
           <span className="font-mono font-semibold text-white">+{breakdown.baseScore}</span>
         </div>
 
         {breakdown.tabSwitchPenalty > 0 && (
           <div className="flex items-center justify-between p-2.5 rounded-lg bg-rose-500/[0.04] border border-rose-500/20 text-rose-400">
-            <span>Tab-Switch Interruption Penalty</span>
+            <span>Switching away</span>
             <span className="font-mono font-semibold">-{breakdown.tabSwitchPenalty}</span>
           </div>
         )}
 
         {breakdown.distractionPenalty > 0 && (
           <div className="flex items-center justify-between p-2.5 rounded-lg bg-rose-500/[0.04] border border-rose-500/20 text-rose-400">
-            <span>Away / Background Tab Time Penalty</span>
+            <span>Time spent away</span>
             <span className="font-mono font-semibold">-{breakdown.distractionPenalty}</span>
           </div>
         )}
 
         {breakdown.idlePenalty > 0 && (
           <div className="flex items-center justify-between p-2.5 rounded-lg bg-amber-500/[0.04] border border-amber-500/20 text-amber-400">
-            <span>Prolonged Inactivity Penalty</span>
+            <span>Inactive time</span>
             <span className="font-mono font-semibold">-{breakdown.idlePenalty}</span>
           </div>
         )}
 
         {breakdown.warningPenalty > 0 && (
           <div className="flex items-center justify-between p-2.5 rounded-lg bg-amber-500/[0.04] border border-amber-500/20 text-amber-400">
-            <span>Distraction Warning Triggers</span>
+            <span>Distraction warnings</span>
             <span className="font-mono font-semibold">-{breakdown.warningPenalty}</span>
           </div>
         )}
@@ -81,8 +81,8 @@ export function ScoreBreakdownCard({ breakdown, focusStreak }: ScoreBreakdownCar
 
         <div className="flex items-center justify-between p-3.5 rounded-lg bg-white/[0.03] border border-white/[0.08]">
           <div>
-            <p className="text-[11px] text-zinc-400 uppercase tracking-wider font-medium">Final Focus Score</p>
-            <p className="text-xs text-zinc-400 mt-0.5">Verified server calculation</p>
+            <p className="text-[11px] text-zinc-400 uppercase tracking-wider font-medium">Your focus score</p>
+            <p className="text-xs text-zinc-400 mt-0.5">Saved with this session</p>
           </div>
           <span className="text-2xl font-semibold text-white font-mono">{breakdown.finalScore}%</span>
         </div>

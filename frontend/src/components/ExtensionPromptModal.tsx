@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Snowflake, Download, CheckCircle2, ShieldAlert, Sparkles, Lock, ArrowRight } from 'lucide-react';
+import { Snowflake, Download, CheckCircle2, ShieldAlert, Shield, Lock, ArrowRight } from 'lucide-react';
 
 export function ExtensionPromptModal() {
   const [isVerified, setIsVerified] = useState(true); // default true for SSR to prevent flash

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { ShieldCheck, ArrowLeft, Lock, Clock, Flame, Sparkles, Disc, Radio } from 'lucide-react';
+import { ShieldCheck, ArrowLeft, Lock, Clock, Flame, Disc, Radio } from 'lucide-react';
 import { formatSeconds } from '@/lib/utils';
 
 function BlockedContent() {
@@ -135,7 +135,7 @@ function BlockedContent() {
               {displayDomain} is blocked
             </h1>
             <p className="text-xs sm:text-sm text-zinc-300 max-w-sm mx-auto leading-relaxed">
-              This site is blocked during your active focus room. You committed to deep work: Zenith is holding the line for you.
+              This site is blocked during your active focus room. You committed to deep work: A Quiet Place to Study is holding the line for you.
             </p>
           </div>
 

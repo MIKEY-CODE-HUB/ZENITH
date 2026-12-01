@@ -1,10 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import jwt from 'jsonwebtoken';
 import { ALWAYS_BLOCKED_DOMAINS, ALWAYS_ALLOWED_DOMAINS, ALWAYS_BLOCKED_APPS, ALWAYS_ALLOWED_APPS, isDomainInList } from '../config/shieldDomains.js';
+import { getJwtSecret } from '../utils/jwt.js';
 import { ZenithPolicyEngine } from './policyEngine.js';
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || 'trapbreaker_super_secret_jwt_key_2026';
+
 
 export class BlockerService {
   // Normalize domain names (e.g. m.youtube.com, www.youtube.com -> youtube.com)
@@ -47,10 +48,14 @@ export class BlockerService {
     enabled?: boolean;
   }) {
     const targetUserId = userId || (await this.getDefaultUserId());
-    const cleanIdentifier = data.type === 'WEBSITE' ? this.normalizeDomain(data.identifier) : data.identifier.trim();
+    if ((data.type !== 'WEBSITE' && data.type !== 'APPLICATION') || typeof data.identifier !== 'string') {
+      throw new Error('Enter a website link or an app name.');
+    }
+    const cleanIdentifier = data.type === 'WEBSITE'
+      ? ZenithPolicyEngine.normalizeRuleDomain(data.identifier)
+      : data.identifier.trim().replace(/\.(?:app|exe)$/i, '');
 
-    // Authoritative policy validation and conflict check
-    const validation = ZenithPolicyEngine.validateCustomRule(cleanIdentifier, data.type, !!data.isAllowlist);
+    const validation = ZenithPolicyEngine.validateCustomRule(data.identifier, data.type, !!data.isAllowlist);
     if (!validation.valid) {
       throw new Error(validation.error || 'Invalid rule configuration.');
     }
@@ -90,17 +95,22 @@ export class BlockerService {
     isAllowlist: boolean;
     category: string;
   }>) {
+    const targetUserId = userId || (await this.getDefaultUserId());
     const resource = await prisma.blockedResource.update({
-      where: { id },
-      data,
+      where: { id, userId: targetUserId },
+      data: {
+        displayName: data.displayName, enabled: data.enabled,
+        isAllowlist: data.isAllowlist, category: data.category,
+      },
     });
     return resource;
   }
 
   // 4. Delete Resource
   static async deleteResource(userId: string | undefined, id: string) {
+    const targetUserId = userId || (await this.getDefaultUserId());
     await prisma.blockedResource.delete({
-      where: { id },
+      where: { id, userId: targetUserId },
     });
     return { success: true };
   }
@@ -129,6 +139,16 @@ export class BlockerService {
       }
     }
 
+    const ownedSession = await prisma.focusSession.findFirst({
+      where: { id: targetSessionId, userId: targetUserId, status: 'ACTIVE' },
+      select: { id: true, protectionEnabled: true, startTime: true, plannedDuration: true },
+    });
+    if (!ownedSession) throw new Error('Active focus session not found.');
+    if (!ownedSession.protectionEnabled) throw new Error('Protection is off for this focus session.');
+
+    const expiresAt = this.protectionDeadline(ownedSession);
+    if (expiresAt <= Date.now()) throw new Error('Focus session has expired.');
+
     // Upsert BlockerSession
     const session = await prisma.blockerSession.upsert({
       where: { focusSessionId: targetSessionId },
@@ -146,7 +166,7 @@ export class BlockerService {
       },
     });
 
-    // Generate temporary 2-hour scoped Blocker Token for Extension & Desktop agent
+    // Allow status checks through the timer and its one-minute completion window.
     const blockerToken = jwt.sign(
       {
         userId: targetUserId,
@@ -154,8 +174,8 @@ export class BlockerService {
         mode,
         type: 'BLOCKER_AUTH',
       },
-      JWT_SECRET,
-      { expiresIn: '2h' }
+      getJwtSecret(),
+      { expiresIn: Math.max(1, Math.ceil((expiresAt - Date.now()) / 1000)) }
     );
 
     // Fetch active block list and allow list
@@ -185,42 +205,19 @@ export class BlockerService {
     };
   }
 
+  static protectionDeadline(session: { startTime: Date; plannedDuration: number }) {
+    return session.startTime.getTime() + (session.plannedDuration + 1) * 60_000;
+  }
+
   // 6. Deactivate Blocker Session
   static async deactivateBlocker(userId: string | undefined, focusSessionId?: string) {
     const now = new Date();
     const targetUserId = userId || (await this.getDefaultUserId());
 
-    if (focusSessionId) {
-      await prisma.blockerSession.updateMany({
-        where: { focusSessionId },
-        data: {
-          status: 'COMPLETED',
-          endedAt: now,
-        },
-      });
-      await prisma.focusSession.updateMany({
-        where: { id: focusSessionId, status: 'ACTIVE' },
-        data: {
-          status: 'COMPLETED',
-          endTime: now,
-        },
-      });
-    } else {
-      await prisma.blockerSession.updateMany({
-        where: { userId: targetUserId, status: 'ACTIVE' },
-        data: {
-          status: 'COMPLETED',
-          endedAt: now,
-        },
-      });
-      await prisma.focusSession.updateMany({
-        where: { userId: targetUserId, status: 'ACTIVE' },
-        data: {
-          status: 'COMPLETED',
-          endTime: now,
-        },
-      });
-    }
+    await prisma.blockerSession.updateMany({
+      where: { userId: targetUserId, status: 'ACTIVE', ...(focusSessionId ? { focusSessionId } : {}) },
+      data: { status: 'COMPLETED', endedAt: now },
+    });
 
     // Clean up temporary session-scoped blocks
     await prisma.blockedResource.deleteMany({
@@ -241,6 +238,9 @@ export class BlockerService {
     action?: string;
   }) {
     const targetUserId = userId || (await this.getDefaultUserId());
+    if (data.sessionId && !await prisma.focusSession.findFirst({
+      where: { id: data.sessionId, userId: targetUserId, status: 'ACTIVE' }, select: { id: true },
+    })) throw new Error('Active focus session not found.');
     const cleanIdentifier = data.resourceType === 'WEBSITE' 
       ? this.normalizeDomain(data.resourceIdentifier) 
       : data.resourceIdentifier.trim();

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { SOUND_LAYERS, SoundLayerId, soundscapeEngine } from '@/lib/soundscapeEngine';
-import { Volume2, VolumeX, X, Sliders, Sparkles, RotateCcw } from 'lucide-react';
+import { Volume2, VolumeX, X, Sliders, RotateCcw } from 'lucide-react';
 
 interface SoundscapeMixerModalProps {
   isOpen: boolean;
@@ -157,7 +157,7 @@ export function SoundscapeMixerModal({ isOpen, onClose }: SoundscapeMixerModalPr
               }`}
             >
               {isMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-              <span>{isMuted ? 'Unmute Master' : 'Mute Master'}</span>
+              <span>{isMuted ? 'Turn sound on' : 'Mute all sounds'}</span>
             </button>
 
             <button

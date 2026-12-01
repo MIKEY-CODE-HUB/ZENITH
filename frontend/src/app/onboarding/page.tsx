@@ -48,8 +48,8 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-[#09090b] text-zinc-100">
-      <div className="w-full max-w-lg rounded-2xl bg-[#121215] border border-white/[0.08] p-6 sm:p-8 shadow-2xl space-y-6">
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 text-zinc-100">
+      <div className="w-full max-w-lg rounded-2xl cozy-glass border border-white/[0.08] p-6 sm:p-8 shadow-2xl space-y-6">
         {/* Progress indicator */}
         <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
           <span className="text-xs font-medium text-zinc-400">
@@ -75,7 +75,7 @@ export default function OnboardingPage() {
                 Welcome, {user?.name || 'Friend'}
               </h2>
               <p className="text-xs text-zinc-400">
-                What is your primary focus activity on Zenith?
+                What is your primary focus activity on A Quiet Place to Study?
               </p>
             </div>
 
@@ -233,7 +233,7 @@ export default function OnboardingPage() {
               disabled={saving}
               className="w-full flex items-center justify-center gap-2 rounded-lg bg-white py-2.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-100 transition-colors shadow-sm disabled:opacity-50"
             >
-              <span>{saving ? 'Saving...' : 'Enter Zenith Dashboard'}</span>
+              <span>{saving ? 'Saving...' : 'Enter A Quiet Place to Study Dashboard'}</span>
               <CheckCircle2 className="h-3.5 w-3.5" />
             </button>
           </div>

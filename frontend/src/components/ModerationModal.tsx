@@ -98,7 +98,7 @@ export function ReportParticipantModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1">Optional Details</label>
+            <label className="block text-xs font-medium text-zinc-300 mb-1">What happened? (optional)</label>
             <textarea
               rows={2}
               value={details}
@@ -111,7 +111,7 @@ export function ReportParticipantModal({
           <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-[11px] text-rose-300 leading-relaxed flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
             <span>
-              Zenith uses peer corroboration. Up to 8 eligible room participants will vote. False or malicious reports violate community rules.
+              Up to 8 eligible people in the room will be asked to vote. Please report only what you witnessed; false reports break the room rules.
             </span>
           </div>
 
@@ -135,7 +135,7 @@ export function ReportParticipantModal({
               className="px-4 py-2 rounded-xl text-xs font-medium text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-50 transition-all flex items-center gap-1.5 shadow-lg shadow-rose-600/30"
             >
               <Flag className="h-3 w-3" />
-              <span>{isSubmitting ? 'Filing Report...' : 'File Report & Open Ballot'}</span>
+              <span>{isSubmitting ? 'Sending report…' : 'Send report'}</span>
             </button>
           </div>
         </form>
@@ -245,7 +245,7 @@ export function KickedNoticeModal({ isOpen, reason, onAcknowledge }: KickedModal
         </div>
         <h3 className="text-base font-semibold text-white tracking-tight">Removed from Room</h3>
         <p className="text-xs text-zinc-300 leading-relaxed">
-          You have been removed from this focus room following a community corroboration vote.
+          You’ve been removed from this room after a vote by other members.
         </p>
         <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs font-mono text-rose-300">
           Reason: {reason || 'Community guideline violation'}

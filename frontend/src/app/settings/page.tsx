@@ -3,22 +3,48 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
+import { useAmbient } from '@/contexts/AmbientContext';
+import { loadSceneryMedia, parseSceneryUrl, sceneryLinkError } from '@/lib/sceneryMedia';
 import { Sidebar } from '@/components/Sidebar';
-import { Settings, Shield, Bell, Camera, Clock, Check, Snowflake, Download, ExternalLink, Sparkles } from 'lucide-react';
+import { Settings, Shield, Bell, Camera, Clock, Check, Palette } from 'lucide-react';
 
 export default function SettingsPage() {
   const { user, refreshUser } = useAuth();
+  const { resetBrowserScenery } = useAmbient();
 
   const [idleThreshold, setIdleThreshold] = useState(60);
   const [warningThreshold, setWarningThreshold] = useState(10);
   const [autoStart, setAutoStart] = useState(false);
+  const [activityVisibility, setActivityVisibility] = useState('Room');
+  const [showFocusScore, setShowFocusScore] = useState(true);
   const [cameraVisibility, setCameraVisibility] = useState('Participants');
   const [distractionAlerts, setDistractionAlerts] = useState(true);
   const [appearanceMode, setAppearanceMode] = useState('dark');
   const [customThemeUrl, setCustomThemeUrl] = useState('');
   const [customThemeTarget, setCustomThemeTarget] = useState('BOTH');
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+
+  async function downloadData() {
+    setExporting(true);
+    setExportError('');
+    try {
+      const { data } = await api.exportAccountData();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const download = document.createElement('a');
+      download.href = url;
+      download.download = 'zenith-account-data.json';
+      download.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Could not export your data.');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   useEffect(() => {
     if (user?.settings) {
@@ -26,10 +52,12 @@ export default function SettingsPage() {
       setWarningThreshold(user.settings.warningThresholdSeconds || 10);
       setAutoStart(user.settings.autoStartTimer || false);
       setCameraVisibility(user.settings.cameraVisibility || 'Participants');
+      setActivityVisibility(['Private', 'Room', 'Public'].includes(user.settings.activityVisibility) ? user.settings.activityVisibility : 'Room');
+      setShowFocusScore(user.settings.showFocusScore !== false);
       setDistractionAlerts(user.settings.distractionAlerts !== false);
       setAppearanceMode(user.settings.appearanceMode || 'dark');
       setCustomThemeUrl(user.settings.customThemeUrl || '');
-      setCustomThemeTarget(user.settings.customThemeTarget || 'BOTH');
+      setCustomThemeTarget(user.settings.customThemeTarget === 'ROOM' ? 'ROOMS' : user.settings.customThemeTarget || 'BOTH');
     }
   }, [user]);
 
@@ -37,41 +65,54 @@ export default function SettingsPage() {
     e.preventDefault();
     try {
       setSaving(true);
+      setSaveError(null);
+      const rawUrl = customThemeUrl.trim();
+      const media = rawUrl ? parseSceneryUrl(rawUrl) : null;
+      if (rawUrl && !media) throw new Error(sceneryLinkError(rawUrl));
+      const wallpaperChanged = (media?.url || '') !== (user?.settings?.customThemeUrl || '') ||
+        customThemeTarget !== (user?.settings?.customThemeTarget === 'ROOM' ? 'ROOMS' : user?.settings?.customThemeTarget || 'BOTH');
+      if (media && wallpaperChanged) await loadSceneryMedia(media.url, media.kind);
       await api.updateSettings({
         idleThresholdSeconds: idleThreshold,
         warningThresholdSeconds: warningThreshold,
         autoStartTimer: autoStart,
         cameraVisibility,
+        activityVisibility,
+        showFocusScore,
         distractionAlerts,
         appearanceMode,
-        customThemeUrl: customThemeUrl.trim() || undefined,
+        customThemeUrl: media?.url || null,
         customThemeTarget,
       });
+      if (wallpaperChanged && media) {
+        if (customThemeTarget !== 'ROOMS') resetBrowserScenery('dashboard');
+        if (customThemeTarget !== 'DASHBOARD') resetBrowserScenery('rooms');
+      }
       await refreshUser();
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (err) {
-      console.error('Error saving settings:', err);
+      setSaveError(err instanceof Error ? err.message : 'Could not save settings.');
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] bg-[#09090b] text-zinc-100">
+    <div className="flex min-h-[calc(100vh-4rem)] bg-[rgb(var(--page))] text-[rgb(var(--ink))]">
       <Sidebar />
 
       <main className="flex-1 p-5 sm:p-8 max-w-3xl mx-auto space-y-6">
-        <div className="border-b border-white/[0.06] pb-6">
-          <div className="flex items-center gap-2 text-xs font-medium text-zinc-400 mb-1">
-            <Settings className="h-3.5 w-3.5 text-zinc-400" />
+        <div className="border-b border-[rgb(var(--tint))]/[0.06] pb-6">
+          <div className="flex items-center gap-2 text-xs font-medium text-[rgb(var(--ink-muted))] mb-1">
+            <Settings className="h-3.5 w-3.5 text-[rgb(var(--ink-muted))]" />
             <span>Preferences</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-[rgb(var(--ink))] tracking-tight">
             Settings
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Configure telemetry thresholds, background enforcement, and camera privacy.
+          <p className="text-xs sm:text-sm text-[rgb(var(--ink-muted))] mt-1">
+            Make yourself comfortable. Choose your reminders, background, and camera settings.
           </p>
         </div>
 
@@ -82,63 +123,41 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {/* 1. COMPANION EXTENSION CARD */}
-        <div className="rounded-xl bg-[#121215] border border-white/[0.08] p-5 space-y-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-zinc-300">
-                <Snowflake className="h-4 w-4" />
-              </div>
-              <div>
-                <h3 className="text-xs font-semibold text-white flex items-center gap-2">
-                  <span>Companion Browser Extension</span>
-                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    Ready
-                  </span>
-                </h3>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Enforces instant tab snap-backs and background redirect interception.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-lg bg-white/[0.02] border border-white/[0.05] space-y-3 text-xs text-zinc-300">
-            <div className="flex items-center justify-between">
-              <p className="font-medium text-zinc-200">
-                Installation (Chrome / Edge / Brave):
-              </p>
-              <a
-                href="/zenith-extension.zip"
-                download
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/[0.08] hover:bg-white/[0.12] text-[11px] font-semibold text-white transition-colors"
-              >
-                <Download className="h-3 w-3" />
-                <span>Download Extension (.zip)</span>
-              </a>
-            </div>
-            <ol className="list-decimal list-inside space-y-1 text-zinc-400 text-[11px] leading-relaxed">
-              <li>Open <code className="text-zinc-200 font-mono">chrome://extensions</code> in your browser.</li>
-              <li>Enable <strong>Developer mode</strong> in the top-right corner.</li>
-              <li>Click <strong>Load unpacked</strong>.</li>
-              <li>Select your local <code className="text-zinc-300 font-mono">zenith-extension</code> folder.</li>
-            </ol>
-          </div>
-        </div>
+        <a href="/blocker#install-shield" className="flex items-center gap-3 rounded-xl border border-[rgb(var(--tint))]/10 bg-[rgb(var(--panel))] p-5 text-sm text-[rgb(var(--ink))]">
+          <Shield className="h-4 w-4" />
+          Set up Distraction Shield and manage blocked sites and apps
+        </a>
 
         <form onSubmit={handleSave} className="space-y-6">
+          {saveError && <p role="alert" className="text-sm text-rose-500">{saveError}</p>}
+          <section className="space-y-4 rounded-xl border border-[rgb(var(--tint))]/[0.07] bg-[rgb(var(--panel))] p-5" aria-labelledby="profile-privacy-title">
+            <h2 id="profile-privacy-title" className="text-sm font-semibold">Profile privacy</h2>
+            <label className="block space-y-2 text-sm">
+              <span className="text-[rgb(var(--ink-secondary))]">What other members can see</span>
+              <select value={activityVisibility} onChange={event => setActivityVisibility(event.target.value)} className="block w-full rounded-lg border border-[rgb(var(--tint))]/15 bg-[rgb(var(--panel))] px-3 py-2">
+                <option value="Private">Only me</option>
+                <option value="Room">Community summary</option>
+                <option value="Public">Summary and usual activity</option>
+              </select>
+            </label>
+            <p className="text-xs leading-relaxed text-[rgb(var(--ink-muted))]">Your summary includes focus totals, streaks and achievements. Your task titles, notes and email stay private.</p>
+            <label className="flex items-center justify-between gap-4 rounded-lg border border-[rgb(var(--tint))]/10 p-3 text-sm">
+              <span>Show my focus score to other members</span>
+              <input type="checkbox" checked={showFocusScore} onChange={event => setShowFocusScore(event.target.checked)} className="h-4 w-4 accent-[rgb(var(--action))]" />
+            </label>
+          </section>
           {/* Focus Telemetry Section */}
-          <div className="rounded-xl bg-[#121215] border border-white/[0.07] p-5 space-y-5">
-            <div className="flex items-center gap-2 border-b border-white/[0.06] pb-3">
-              <Clock className="h-4 w-4 text-zinc-400" />
-              <h3 className="text-xs font-semibold text-white">Detection Thresholds</h3>
+          <div className="rounded-xl bg-[rgb(var(--panel))] border border-[rgb(var(--tint))]/[0.07] p-5 space-y-5">
+            <div className="flex items-center gap-2 border-b border-[rgb(var(--tint))]/[0.06] pb-3">
+              <Clock className="h-4 w-4 text-[rgb(var(--ink-muted))]" />
+              <h3 className="text-xs font-semibold text-[rgb(var(--ink))]">Reminders & time away</h3>
             </div>
 
             {/* Idle Threshold Slider */}
             <div className="space-y-2">
               <div className="flex justify-between text-xs font-medium">
-                <label className="text-zinc-300">Inactivity Idle Limit</label>
-                <span className="text-white font-mono">{idleThreshold}s</span>
+                <label className="text-[rgb(var(--ink-secondary))]">Mark me as away after</label>
+                <span className="text-[rgb(var(--ink))] font-mono">{idleThreshold}s</span>
               </div>
               <input
                 type="range"
@@ -147,37 +166,43 @@ export default function SettingsPage() {
                 step="15"
                 value={idleThreshold}
                 onChange={(e) => setIdleThreshold(parseInt(e.target.value, 10))}
-                className="w-full accent-white"
+                className="w-full accent-[rgb(var(--action))]"
               />
-              <p className="text-[11px] text-zinc-500">
-                Duration without mouse or keyboard input before session transitions to idle status.
+              <p className="text-[11px] text-[rgb(var(--ink-muted))]">
+                How long to wait without mouse or keyboard activity before marking you as away.
               </p>
             </div>
 
+            <label className="block space-y-1 text-xs text-[rgb(var(--ink-secondary))]">
+              <span className="block font-medium">Time away before a warning · {warningThreshold}s</span>
+              <input type="range" min="5" max="60" step="5" value={warningThreshold}
+                onChange={(event) => setWarningThreshold(Number(event.target.value))} className="w-full accent-[rgb(var(--action))]" />
+            </label>
+
             {/* Distraction Alert Toggle */}
-            <div className="flex items-center justify-between p-3 rounded-lg bg-white/[0.02] border border-white/[0.05]">
-              <div>
-                <p className="text-xs font-medium text-zinc-200">Active Distraction Interception</p>
-                <p className="text-[11px] text-zinc-500">Lock off-task tabs and display refocus alert</p>
-              </div>
+            <label className="flex items-center justify-between gap-3 rounded-lg border border-[rgb(var(--tint))]/[0.05] bg-[rgb(var(--tint))]/[0.02] p-3">
+              <span>
+                <span className="block text-xs font-medium text-[rgb(var(--ink-secondary))]">Distraction warnings</span>
+                <span className="block text-[11px] text-[rgb(var(--ink-muted))]">Show a warning after a block attempt or prolonged time away.</span>
+              </span>
               <input
                 type="checkbox"
                 checked={distractionAlerts}
                 onChange={(e) => setDistractionAlerts(e.target.checked)}
-                className="accent-white h-4 w-4 rounded"
+                className="accent-[rgb(var(--action))] h-4 w-4 rounded"
               />
-            </div>
+            </label>
           </div>
 
           {/* Privacy & Camera Defaults */}
-          <div className="rounded-xl bg-[#121215] border border-white/[0.07] p-5 space-y-4">
-            <div className="flex items-center gap-2 border-b border-white/[0.06] pb-3">
-              <Shield className="h-4 w-4 text-zinc-400" />
-              <h3 className="text-xs font-semibold text-white">Camera Privacy</h3>
+          <div className="rounded-xl bg-[rgb(var(--panel))] border border-[rgb(var(--tint))]/[0.07] p-5 space-y-4">
+            <div className="flex items-center gap-2 border-b border-[rgb(var(--tint))]/[0.06] pb-3">
+              <Shield className="h-4 w-4 text-[rgb(var(--ink-muted))]" />
+              <h3 className="text-xs font-semibold text-[rgb(var(--ink))]">Your camera</h3>
             </div>
 
             <div>
-              <label className="text-xs font-medium text-zinc-300 block mb-2">Video Visibility Default</label>
+              <label className="text-xs font-medium text-[rgb(var(--ink-secondary))] block mb-2">Who can see your camera by default</label>
               <div className="grid grid-cols-3 gap-2">
                 {['Participants', 'Everyone', 'None'].map((vis) => (
                   <button
@@ -186,8 +211,8 @@ export default function SettingsPage() {
                     onClick={() => setCameraVisibility(vis)}
                     className={`py-2 rounded-lg text-xs font-medium transition-all ${
                       cameraVisibility === vis
-                        ? 'bg-white text-zinc-950 shadow-sm'
-                        : 'bg-white/[0.02] text-zinc-400 border border-white/[0.06] hover:text-zinc-200'
+                        ? 'bg-[rgb(var(--action))] text-[rgb(var(--action-ink))] shadow-sm'
+                        : 'bg-[rgb(var(--tint))]/[0.02] text-[rgb(var(--ink-muted))] border border-[rgb(var(--tint))]/[0.06] hover:text-[rgb(var(--ink-secondary))]'
                     }`}
                   >
                     {vis}
@@ -197,28 +222,29 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* Theme & Atmosphere Section */}
-          <div className="rounded-xl bg-[#121215] border border-white/[0.07] p-5 space-y-4">
-            <div className="flex items-center gap-2 border-b border-white/[0.06] pb-3">
-              <Sparkles className="h-4 w-4 text-zinc-400" />
-              <h3 className="text-xs font-semibold text-white">Theme & Atmosphere</h3>
+          {/* Look & feel Section */}
+          <div className="rounded-xl bg-[rgb(var(--panel))] border border-[rgb(var(--tint))]/[0.07] p-5 space-y-4">
+            <div className="flex items-center gap-2 border-b border-[rgb(var(--tint))]/[0.06] pb-3">
+              <Palette className="h-4 w-4 text-[rgb(var(--ink-muted))]" />
+              <h3 className="text-xs font-semibold text-[rgb(var(--ink))]">Look & feel</h3>
             </div>
 
             <div>
-              <label className="text-xs font-medium text-zinc-300 block mb-2">Appearance Mode</label>
+              <label className="text-xs font-medium text-[rgb(var(--ink-secondary))] block mb-2">Appearance</label>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { id: 'dark', label: 'Dark Mode (OLED Focus)' },
-                  { id: 'light', label: 'Light Mode (High Contrast)' },
+                  { id: 'dark', label: 'Dark' },
+                  { id: 'light', label: 'Light' },
                 ].map((mode) => (
                   <button
                     key={mode.id}
                     type="button"
+                    aria-pressed={appearanceMode === mode.id}
                     onClick={() => setAppearanceMode(mode.id)}
                     className={`py-2 rounded-lg text-xs font-medium transition-all ${
                       appearanceMode === mode.id
-                        ? 'bg-white text-zinc-950 shadow-sm font-semibold'
-                        : 'bg-white/[0.02] text-zinc-400 border border-white/[0.06] hover:text-zinc-200'
+                        ? 'bg-[rgb(var(--action))] text-[rgb(var(--action-ink))] shadow-sm font-semibold'
+                        : 'bg-[rgb(var(--tint))]/[0.02] text-[rgb(var(--ink-muted))] border border-[rgb(var(--tint))]/[0.06] hover:text-[rgb(var(--ink-secondary))]'
                     }`}
                   >
                     {mode.label}
@@ -228,28 +254,48 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-medium text-zinc-300 block">Custom Background Wallpaper URL</label>
+              <label htmlFor="wallpaper-url" className="text-xs font-medium text-[rgb(var(--ink-secondary))] block">Custom background link</label>
               <input
+                id="wallpaper-url"
                 type="url"
-                placeholder="https://images.unsplash.com/... or custom scenery image URL"
+                placeholder="https://example.com/wallpaper.jpg"
                 value={customThemeUrl}
                 onChange={(e) => setCustomThemeUrl(e.target.value)}
-                className="w-full rounded-lg bg-white/[0.03] border border-white/[0.08] px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/20"
+                className="w-full rounded-lg bg-[rgb(var(--tint))]/[0.03] border border-[rgb(var(--tint))]/[0.08] px-3 py-2 text-xs text-[rgb(var(--ink))] placeholder-[rgb(var(--ink-muted))] focus:outline-none focus:border-[rgb(var(--tint))]/20"
               />
-              <p className="text-[11px] text-zinc-500">
-                Personal ambient background for your dashboard and study sessions.
+              <p className="text-[11px] text-[rgb(var(--ink-muted))]">
+                Use a public HTTPS image or MP4/WebM file. Clear the field and save to remove your account wallpaper.
               </p>
+              <label className="flex items-center gap-2 text-xs">
+                Apply to
+                <select value={customThemeTarget} onChange={event => setCustomThemeTarget(event.target.value)}
+                  className="rounded-lg border border-[rgb(var(--tint))]/20 bg-[rgb(var(--panel))] px-2 py-1.5">
+                  <option value="BOTH">Home and rooms</option>
+                  <option value="DASHBOARD">Home</option>
+                  <option value="ROOMS">Join Rooms and focus rooms</option>
+                </select>
+              </label>
             </div>
           </div>
 
           <button
             type="submit"
             disabled={saving}
-            className="w-full rounded-lg bg-white py-2.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-100 transition-colors shadow-sm disabled:opacity-50"
+            className="w-full rounded-lg bg-[rgb(var(--action))] py-2.5 text-xs font-semibold text-[rgb(var(--action-ink))] hover:bg-[rgb(var(--action-hover))] transition-colors shadow-sm disabled:opacity-50"
           >
-            {saving ? 'Saving...' : 'Save Changes'}
+            {saving ? 'Saving...' : 'Save changes'}
           </button>
         </form>
+        {user && (
+          <section className="space-y-3 rounded-xl border border-[rgb(var(--tint))]/10 bg-[rgb(var(--panel))] p-5">
+            <h2 className="text-sm font-semibold">Your data</h2>
+            <p className="text-sm text-[rgb(var(--ink-muted))]">Download your sessions, focus events, points, and preferences as JSON.</p>
+            <button type="button" disabled={exporting} className="rounded-lg border border-[rgb(var(--tint))]/20 px-3 py-2 text-sm" onClick={() => void downloadData()}>
+              {exporting ? 'Preparing download…' : 'Export account data'}
+            </button>
+            {exportError && <p role="alert" className="text-sm">{exportError}</p>}
+          </section>
+        )}
       </main>
     </div>
   );

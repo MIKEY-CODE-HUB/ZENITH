@@ -65,7 +65,7 @@ export function DistractionOverlay({
             Tab Switch Intercepted
           </h2>
           <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-xs mx-auto">
-            {message || "You switched away from your active focus room. Zenith is pulling you back."}
+            {message || "You switched away from your active focus room. A Quiet Place to Study is pulling you back."}
           </p>
         </div>
 
