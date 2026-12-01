@@ -34,7 +34,7 @@ export function Navbar() {
     <header className="sticky top-0 z-50 w-full border-b border-[rgb(var(--tint))]/[0.07] zenith-navbar cozy-glass bg-[rgb(var(--page))]/85 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         
-        {/* Left: A Quiet Place to Study Logo (routes to /dashboard) */}
+        {/* Left: ZENITH Logo (routes to /dashboard) */}
         <div className="flex items-center gap-8">
           <Link href={user ? '/dashboard' : '/'} className="flex items-center gap-2.5 group">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[rgb(var(--action))] text-[rgb(var(--action-ink))] shadow-sm transition-transform group-hover:scale-105">
@@ -43,8 +43,8 @@ export function Navbar() {
                 <path d="m10 15 5-3-5-3v6Z" fill="currentColor" />
               </svg>
             </div>
-            <span className="max-w-[9rem] text-xs font-semibold leading-tight tracking-tight text-[rgb(var(--ink))] sm:max-w-none sm:text-base">
-              A Quiet Place to Study
+            <span className="text-base font-semibold tracking-tight text-[rgb(var(--ink))]">
+              ZENITH
             </span>
           </Link>
 
