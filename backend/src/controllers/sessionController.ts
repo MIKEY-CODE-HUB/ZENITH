@@ -9,6 +9,11 @@ const DEFAULT_HISTORY_PAGE = 1;
 const DEFAULT_HISTORY_LIMIT = 10;
 const MAX_HISTORY_LIMIT = 100;
 
+function toNonNegativeNumber(value: unknown): number {
+  const num = Number(value);
+  return Number.isFinite(num) && num > 0 ? num : 0;
+}
+
 export class SessionController {
   public static async startSession(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
@@ -21,6 +26,21 @@ export class SessionController {
         atmosphere = 'Rainy Window',
         plannedDuration = 50,
       } = req.body;
+
+      // Resolve either canonical Room.id or Room.roomCode so FK creation never fails on code URLs
+      let resolvedRoomId: string | null = null;
+      if (roomId) {
+        const room = await prisma.room.findFirst({
+          where: {
+            OR: [{ id: String(roomId) }, { roomCode: String(roomId).toUpperCase() }],
+          },
+          select: { id: true },
+        });
+        resolvedRoomId = room?.id || null;
+      }
+
+      const parsedDuration = Number.parseInt(String(plannedDuration), 10);
+      const safePlannedDuration = Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 50;
 
       // Abandon any previous orphan active session
       await prisma.focusSession.updateMany({
@@ -35,12 +55,12 @@ export class SessionController {
       const session = await prisma.focusSession.create({
         data: {
           userId,
-          roomId: roomId || null,
+          roomId: resolvedRoomId,
           category,
           activityType,
           specificActivity: specificActivity || activityType,
           atmosphere,
-          plannedDuration: parseInt(plannedDuration, 10) || 50,
+          plannedDuration: safePlannedDuration,
           status: 'ACTIVE',
           startTime: new Date(),
         },
@@ -145,20 +165,36 @@ export class SessionController {
         return;
       }
 
+      if (session.status !== 'ACTIVE') {
+        res.status(409).json({
+          success: false,
+          error: `Session cannot be completed because its status is ${session.status}.`,
+        });
+        return;
+      }
+
+      const safeFocusedDuration = Math.round(toNonNegativeNumber(focusedDuration));
+      const safeDistractedDuration = Math.round(toNonNegativeNumber(distractedDuration));
+      const safeIdleDuration = Math.round(toNonNegativeNumber(idleDuration));
+      const safeTabSwitchCount = Math.round(toNonNegativeNumber(tabSwitchCount));
+      const safeWarningCount = Math.round(toNonNegativeNumber(warningCount));
+      const safeBlockAttemptCount = Math.round(toNonNegativeNumber(blockAttemptCount));
+      const safeLongestFocusStreak = Math.round(toNonNegativeNumber(longestFocusStreak));
+
       // Count block attempts recorded in DB
       const dbBlockAttempts = await prisma.blockAttempt.count({
         where: { sessionId },
       });
-      const totalBlockAttempts = Math.max(dbBlockAttempts, blockAttemptCount);
+      const totalBlockAttempts = Math.max(dbBlockAttempts, safeBlockAttemptCount);
 
       // Server-side authoritative score calculation
       const scoreBreakdown = FocusScoringService.calculateScore({
         plannedDurationMinutes: session.plannedDuration,
-        focusedDurationSeconds: focusedDuration,
-        distractedDurationSeconds: distractedDuration,
-        idleDurationSeconds: idleDuration,
-        tabSwitchCount,
-        warningCount,
+        focusedDurationSeconds: safeFocusedDuration,
+        distractedDurationSeconds: safeDistractedDuration,
+        idleDurationSeconds: safeIdleDuration,
+        tabSwitchCount: safeTabSwitchCount,
+        warningCount: safeWarningCount,
         blockAttemptCount: totalBlockAttempts,
       });
 
@@ -166,7 +202,7 @@ export class SessionController {
       const pointReward = await PointService.awardSessionPoints(
         userId,
         sessionId,
-        focusedDuration,
+        safeFocusedDuration,
         scoreBreakdown.finalScore,
         session.category
       );
@@ -176,13 +212,13 @@ export class SessionController {
         data: {
           status: 'COMPLETED',
           endTime: new Date(),
-          focusedDuration: Math.round(focusedDuration),
-          distractedDuration: Math.round(distractedDuration),
-          idleDuration: Math.round(idleDuration),
-          tabSwitchCount: Math.round(tabSwitchCount),
-          warningCount: Math.round(warningCount),
+          focusedDuration: safeFocusedDuration,
+          distractedDuration: safeDistractedDuration,
+          idleDuration: safeIdleDuration,
+          tabSwitchCount: safeTabSwitchCount,
+          warningCount: safeWarningCount,
           blockAttemptCount: totalBlockAttempts,
-          longestFocusStreak: Math.round(longestFocusStreak),
+          longestFocusStreak: safeLongestFocusStreak,
           baseScore: scoreBreakdown.baseScore,
           penaltyScore: scoreBreakdown.totalPenalty,
           focusScore: scoreBreakdown.finalScore,
@@ -205,7 +241,7 @@ export class SessionController {
           userId,
           eventType: 'SESSION_END',
           startTime: new Date(),
-          duration: Math.round(focusedDuration),
+          duration: safeFocusedDuration,
           metadata: JSON.stringify({ ...scoreBreakdown, points: pointReward }),
         },
       });

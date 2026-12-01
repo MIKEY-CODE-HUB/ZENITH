@@ -174,17 +174,25 @@ export class RoomController {
         mic = false,
       } = req.body;
 
-      if (!name) {
+      if (!name || !String(name).trim()) {
         res.status(400).json({ success: false, error: 'Room name is required' });
         return;
       }
 
+      const upperCategory = String(category || 'EDUCATION').trim().toUpperCase();
+
       // Hard enforcement: Interaction rooms CANNOT exceed 6 participants; Focus rooms CANNOT exceed 10
-      const effectiveCap = category === 'INTERACTION' ? 6 : 10;
-      const finalMaxParticipants = Math.min(effectiveCap, parseInt(maxParticipants, 10) || effectiveCap);
+      const effectiveCap = upperCategory === 'INTERACTION' ? 6 : 10;
+      const parsedMax = Number.parseInt(String(maxParticipants), 10);
+      const finalMaxParticipants = Number.isFinite(parsedMax) && parsedMax > 0
+        ? Math.min(effectiveCap, parsedMax)
+        : effectiveCap;
+      const parsedDuration = Number.parseInt(String(duration), 10);
+      const safeDuration = Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 50;
 
       // Generate a fresh room code after any unique-code collision.
-      const prefix = (category === 'INTERACTION' ? 'INT' : name.substring(0, 3)).toUpperCase();
+      const cleanName = String(name).trim();
+      const prefix = (upperCategory === 'INTERACTION' ? 'INT' : cleanName.substring(0, 3) || 'FOC').toUpperCase();
       let room: any;
 
       for (let attempt = 1; attempt <= MAX_ROOM_CODE_ATTEMPTS; attempt++) {
@@ -194,9 +202,9 @@ export class RoomController {
         try {
           room = await prisma.room.create({
             data: {
-              name,
+              name: cleanName,
               description,
-              category,
+              category: upperCategory,
               topic: topic || null,
               activityType,
               atmosphere,
@@ -205,9 +213,9 @@ export class RoomController {
               roomCode,
               isPrivate: Boolean(isPrivate),
               maxParticipants: finalMaxParticipants,
-              defaultDuration: parseInt(duration, 10) || 50,
+              defaultDuration: safeDuration,
               defaultCamera: camera !== undefined ? Boolean(camera) : true,
-              defaultMic: category === 'INTERACTION' ? true : mic !== undefined ? Boolean(mic) : false,
+              defaultMic: upperCategory === 'INTERACTION' ? true : mic !== undefined ? Boolean(mic) : false,
             },
             include: {
               creator: {
@@ -554,7 +562,7 @@ export class RoomController {
 
         // When all participants have left, ensure room is marked ACTIVE & reusable for subsequent cohorts
         if (remainingActive === 0) {
-          await tx.room.update({
+          await tx.room.updateMany({
             where: { id: roomId },
             data: { status: 'ACTIVE', updatedAt: new Date() },
           });

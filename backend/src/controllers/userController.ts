@@ -99,11 +99,21 @@ export class UserController {
         }
       }
 
+      const parseBoundedInt = (value: unknown, min: number): number | undefined => {
+        if (value === undefined) return undefined;
+        const parsed = Number.parseInt(String(value), 10);
+        if (!Number.isFinite(parsed)) return undefined;
+        return Math.max(min, parsed);
+      };
+
+      const safeIdleThreshold = parseBoundedInt(idleThresholdSeconds, 5);
+      const safeWarningThreshold = parseBoundedInt(warningThresholdSeconds, 1);
+
       const settings = await prisma.userSettings.upsert({
         where: { userId },
         update: {
-          idleThresholdSeconds: idleThresholdSeconds !== undefined ? parseInt(idleThresholdSeconds, 10) : undefined,
-          warningThresholdSeconds: warningThresholdSeconds !== undefined ? parseInt(warningThresholdSeconds, 10) : undefined,
+          idleThresholdSeconds: safeIdleThreshold,
+          warningThresholdSeconds: safeWarningThreshold,
           autoStartTimer: autoStartTimer !== undefined ? Boolean(autoStartTimer) : undefined,
           cameraVisibility: cameraVisibility || undefined,
           activityVisibility: activityVisibility || undefined,
@@ -118,8 +128,8 @@ export class UserController {
         },
         create: {
           userId,
-          idleThresholdSeconds: idleThresholdSeconds || 60,
-          warningThresholdSeconds: warningThresholdSeconds || 10,
+          idleThresholdSeconds: safeIdleThreshold ?? 60,
+          warningThresholdSeconds: safeWarningThreshold ?? 10,
           autoStartTimer: autoStartTimer || false,
           cameraVisibility: cameraVisibility || 'Participants',
           activityVisibility: activityVisibility || 'Room',
