@@ -58,7 +58,7 @@ export function MusicPlayerModal({ isOpen, onClose }: MusicPlayerModalProps) {
             }`}
           >
             <Radio className="h-3.5 w-3.5" />
-            <span>A Quiet Place to Study Audio</span>
+            <span>Zenith Audio</span>
           </button>
           <button
             onClick={() => setActiveTab('spotify')}

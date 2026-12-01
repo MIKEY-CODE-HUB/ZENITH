@@ -9,12 +9,12 @@ import { AmbientDialogs } from '@/components/AmbientDialogs';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://zenith-dusky-theta.vercel.app'),
-  applicationName: 'A Quiet Place to Study',
-  title: 'A Quiet Place to Study',
+  applicationName: 'Zenith',
+  title: 'Zenith',
   description: 'Settle into a cozy study space. Set a timer, join a focus room, and make time for what matters.',
   openGraph: {
-    type: 'website', siteName: 'A Quiet Place to Study', locale: 'en_US',
-    title: 'A Quiet Place to Study',
+    type: 'website', siteName: 'Zenith', locale: 'en_US',
+    title: 'Zenith',
     description: 'A personal timer, cozy atmospheres and shared study rooms. Make a little room for your best work.',
     images: [{ url: '/scenery/rain.webp', width: 506, height: 335, alt: 'A warm study desk beside a rainy window' }],
   },

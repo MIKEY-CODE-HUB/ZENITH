@@ -135,7 +135,7 @@ function BlockedContent() {
               {displayDomain} is blocked
             </h1>
             <p className="text-xs sm:text-sm text-zinc-300 max-w-sm mx-auto leading-relaxed">
-              This site is blocked during your active focus room. You committed to deep work: A Quiet Place to Study is holding the line for you.
+              This site is blocked during your active focus room. You committed to deep work: Zenith is holding the line for you.
             </p>
           </div>
 

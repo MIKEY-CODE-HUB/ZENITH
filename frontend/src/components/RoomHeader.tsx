@@ -32,12 +32,12 @@ export function RoomHeader({
   const shieldLabels = { checking: android ? 'Android app protection' : 'Connecting Shield', active: desktopShield ? `Web + ${desktopShield === 'win' ? 'Windows' : 'Mac'} Shield active` : 'Web Shield active', unavailable: 'Shield unavailable', stopped: 'Shield stopped', off: 'Shield off' };
   return (
     <header className="absolute top-3 inset-x-4 z-30 flex items-center justify-between pointer-events-none">
-      {/* Left: A Quiet Place to Study Brand & Room Indicator */}
+      {/* Left: Zenith Brand & Room Indicator */}
       <div className="flex items-center gap-2 pointer-events-auto">
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-xl border border-white/15 shadow-lg text-white">
           <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
           <span className="max-w-[7rem] text-[10px] font-semibold leading-tight text-[#f2e5d7] sm:max-w-none sm:text-xs">
-            A Quiet Place to Study
+            Zenith
           </span>
           <span className="text-zinc-600 font-mono">/</span>
           <span className="text-xs font-semibold text-zinc-200">{roomName}</span>

@@ -11,7 +11,7 @@ export default function WelcomePage() {
     <main className="mx-auto flex min-h-[calc(100dvh-3.5rem)] max-w-7xl flex-col justify-end px-5 pb-9 pt-24 text-[#fff2e4] sm:px-10 lg:px-16">
       <div className="grid items-end gap-8 lg:grid-cols-[1.2fr_.75fr] lg:gap-14">
         <section className="space-y-6">
-          <h1 className="max-w-xl font-serif text-5xl leading-[1.02] tracking-tight drop-shadow-lg sm:text-7xl lg:text-8xl">A quiet place to study.</h1>
+          <h1 className="max-w-xl font-serif text-5xl leading-[1.02] tracking-tight drop-shadow-lg sm:text-7xl lg:text-8xl">Zenith</h1>
           <p className="max-w-md text-base leading-relaxed text-[#f8e5d2] drop-shadow-lg sm:text-lg">
             Bring one thing you want to finish. We’ll make a little room for it — with a timer, a quiet background, and company if you want it.
           </p>

@@ -93,7 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const passwordAuth: AuthContextType['passwordAuth'] = async (action, data) => {
     const res = await api.passwordAuth(action, data);
-    if (!res.success || !res.token) throw new Error('Could not start your A Quiet Place to Study session.');
+    if (!res.success || !res.token) throw new Error('Could not start your Zenith session.');
     api.setToken(res.token);
     setUser(res.user);
   };

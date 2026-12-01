@@ -14,7 +14,7 @@ export function InformationLayout({ eyebrow, title, description, updated, sectio
 }) {
   return (
     <main className="zenith-information mx-auto w-full max-w-6xl px-5 py-10 text-[#f6ecdf] sm:px-8 sm:py-14 lg:px-12">
-      <Link href="/" className="inline-flex items-center gap-2 rounded-md text-sm text-[#e3cbb4] hover:text-white"><ArrowLeft size={15} aria-hidden />Back to A Quiet Place to Study</Link>
+      <Link href="/" className="inline-flex items-center gap-2 rounded-md text-sm text-[#e3cbb4] hover:text-white"><ArrowLeft size={15} aria-hidden />Back to Zenith</Link>
       <header className="my-7 max-w-3xl sm:my-10">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#e9c7a4]">{eyebrow}</p>
         <h1 className="mt-3 font-serif text-4xl leading-[1.1] tracking-tight sm:text-5xl">{title}</h1>

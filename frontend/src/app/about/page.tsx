@@ -4,20 +4,20 @@ import { ArrowRight, BookOpen, Timer, Users, Leaf } from 'lucide-react';
 import { InformationLayout } from '@/components/InformationLayout';
 
 export const metadata: Metadata = {
-  title: 'About | A Quiet Place to Study',
+  title: 'About | Zenith',
   description: 'A calmer place to start a task, work alongside others and understand how your focus time went.',
 };
 
 export default function AboutPage() {
-  return <InformationLayout eyebrow="A note about A Quiet Place to Study" title="Make room for what matters."
-    description="Some days, the hardest part is simply beginning. A Quiet Place to Study gives that first step a little structure and a place to land.">
+  return <InformationLayout eyebrow="A note about Zenith" title="Make room for what matters."
+    description="Some days, the hardest part is simply beginning. Zenith gives that first step a little structure and a place to land.">
     <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
       <section className="cozy-glass space-y-5 rounded-2xl border border-white/10 p-6 sm:p-8">
         <BookOpen size={24} className="text-[#e8bd92]" aria-hidden />
         <h2 className="font-serif text-3xl leading-tight">Less noise.<br />More time with your work.</h2>
         <div className="space-y-4 text-sm leading-7 text-[#e4d6c7]">
           <p>A study session, a coding problem, a chapter you have been meaning to finish. You do not need a perfect routine to start. Choose one thing, give it some time, and settle in.</p>
-          <p>A Quiet Place to Study brings a personal timer, cozy atmospheres, optional room accountability and a view of your progress into one workspace. The room can be shared; your task and pace stay your own.</p>
+          <p>Zenith brings a personal timer, cozy atmospheres, optional room accountability and a view of your progress into one workspace. The room can be shared; your task and pace stay your own.</p>
           <p>Progress is a record to learn from, not a verdict on your day. Focus estimates and session history are there to help you notice patterns and make the next session a little easier.</p>
         </div>
         <Link href="/login?mode=signup" className="inline-flex items-center gap-2 rounded-xl bg-[#ecd0af] px-5 py-3 text-sm font-semibold text-[#30231c] hover:bg-[#f7dfc4]">Find your focus <ArrowRight size={16} aria-hidden /></Link>

@@ -3,14 +3,14 @@ import Link from 'next/link';
 import { InformationLayout } from '@/components/InformationLayout';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service | A Quiet Place to Study',
-  description: 'The ground rules for using A Quiet Place to Study accounts, focus rooms, community features and Distraction Shield.',
+  title: 'Terms of Service | Zenith',
+  description: 'The ground rules for using Zenith accounts, focus rooms, community features and Distraction Shield.',
 };
 
 const sections = [
-  { id: 'using-zenith', title: 'Using A Quiet Place to Study', content: <>
-    <p>These terms describe the ground rules for using the A Quiet Place to Study website and optional companion software. By using A Quiet Place to Study, you agree to these terms. If you do not agree, do not create an account or use the service.</p>
-    <p>A Quiet Place to Study is an independent software project for focus, study and shared accountability. The current project and maintainer are listed in the <a href="https://github.com/MIKEY-CODE-HUB/ZENITH" target="_blank" rel="noreferrer">A Quiet Place to Study repository</a>.</p>
+  { id: 'using-zenith', title: 'Using Zenith', content: <>
+    <p>These terms describe the ground rules for using the Zenith website and optional companion software. By using Zenith, you agree to these terms. If you do not agree, do not create an account or use the service.</p>
+    <p>Zenith is an independent software project for focus, study and shared accountability. The current project and maintainer are listed in the <a href="https://github.com/MIKEY-CODE-HUB/ZENITH" target="_blank" rel="noreferrer">Zenith repository</a>.</p>
   </> },
   { id: 'accounts', title: 'Accounts and your information', content: <>
     <p>Keep your account credentials private and use an account you are authorized to access. Choose a username and photo that do not impersonate another person or violate their rights.</p>
@@ -32,7 +32,7 @@ const sections = [
     <p>Camera, microphone and music features are optional. Respect the privacy of others and do not record or distribute their media without permission. Google, Spotify and external media sources have their own terms.</p>
   </> },
   { id: 'availability', title: 'Availability and changes', content: <>
-    <p>A Quiet Place to Study is an evolving service. Features may change, and maintenance, device limitations or connection failures may interrupt access. Keep a separate copy of information you cannot afford to lose.</p>
+    <p>Zenith is an evolving service. Features may change, and maintenance, device limitations or connection failures may interrupt access. Keep a separate copy of information you cannot afford to lose.</p>
     <p>The service is provided as available, without a promise of uninterrupted or error-free operation. Nothing in these terms takes away rights or protections that applicable law does not allow to be excluded.</p>
     <p>Updates to these terms will appear on this page with a revised date. Review them when the service changes. If you no longer agree, stop using the service.</p>
   </> },

@@ -9,7 +9,7 @@ export default function NotFound() {
       <h1 className="mt-3 font-serif text-4xl tracking-tight">Let’s find your way back.</h1>
       <p className="mt-4 text-sm leading-relaxed text-[#dfcebd]">This page may have moved, or the link may be incomplete. Your workspace is just a step away.</p>
       <div className="mt-6 flex flex-wrap items-center gap-5">
-        <Link href="/" className="inline-flex items-center gap-2 rounded-xl bg-[#ecd0af] px-4 py-3 text-sm font-semibold text-[#30231c]">Back to A Quiet Place to Study <ArrowRight size={16} aria-hidden /></Link>
+        <Link href="/" className="inline-flex items-center gap-2 rounded-xl bg-[#ecd0af] px-4 py-3 text-sm font-semibold text-[#30231c]">Back to Zenith <ArrowRight size={16} aria-hidden /></Link>
         <Link href="/help" className="text-sm text-[#ebd2b8] underline underline-offset-4">Get help</Link>
       </div>
     </section>

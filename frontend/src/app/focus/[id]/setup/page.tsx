@@ -186,7 +186,7 @@ export default function PreSessionSetupPage() {
           <div className="text-left text-xs">
             <p className="font-medium text-zinc-200">Distraction Shield</p>
             <p className="text-[11px] text-zinc-400 leading-relaxed mt-0.5">
-              Chrome protection starts when the A Quiet Place to Study extension confirms it. Approved work sites stay available.
+              Chrome protection starts when the Zenith extension confirms it. Approved work sites stay available.
             </p>
           </div>
         </div>

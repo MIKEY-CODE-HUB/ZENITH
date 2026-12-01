@@ -4,16 +4,16 @@ import { ArrowUpRight, Shield, UserRound, Download } from 'lucide-react';
 import { InformationLayout } from '@/components/InformationLayout';
 
 export const metadata: Metadata = {
-  title: 'Help & Support | A Quiet Place to Study',
-  description: 'Get help with A Quiet Place to Study accounts, profile themes, rooms, cameras, audio, focus scores and Distraction Shield setup.',
+  title: 'Help & Support | Zenith',
+  description: 'Get help with Zenith accounts, profile themes, rooms, cameras, audio, focus scores and Distraction Shield setup.',
 };
 
 const questions = [
   { title: 'How do I start a focus session?', answer: <p>Log in and choose <strong>Start Focus</strong> from Home. Enter your task and duration, then choose a solo session or a room. Your timer belongs to your session, so people in the same room can work at different paces.</p> },
-  { title: 'Can I use Google or a password?', answer: <p>Both are available on the <Link href="/login">login page</Link>. Password accounts use a unique username and a password of at least 12 characters. Use the same method you used when creating the account. A Google account does not automatically have a separate A Quiet Place to Study password.</p> },
+  { title: 'Can I use Google or a password?', answer: <p>Both are available on the <Link href="/login">login page</Link>. Password accounts use a unique username and a password of at least 12 characters. Use the same method you used when creating the account. A Google account does not automatically have a separate Zenith password.</p> },
   { title: 'Where do I change my background?', answer: <p>Use <strong>Customize Theme</strong> on the page. In the picker, choose the page group, preview a scene and apply it. The <strong>Profiles</strong> group changes your view of both your own and other members’ profiles. Choices are saved in the current browser. Custom links must point to a publicly accessible image or video.</p> },
   { title: 'How do private room codes work?', answer: <p>Choose <strong>Create Room</strong>, then create a room as a host or join as a member using the host’s code. Share a private invite only with people you want in that room.</p> },
-  { title: 'Why is my camera preview missing?', answer: <p>Check that the room’s Camera control is on and that your browser allows camera access for A Quiet Place to Study. Close another app that may be using the camera, then retry the room control. Your timer can continue while camera access is unavailable. Microphone permission is separate.</p> },
+  { title: 'Why is my camera preview missing?', answer: <p>Check that the room’s Camera control is on and that your browser allows camera access for Zenith. Close another app that may be using the camera, then retry the room control. Your timer can continue while camera access is unavailable. Microphone permission is separate.</p> },
   { title: 'Where are the music and audio controls?', answer: <p>Audio is available inside focus rooms. Open <strong>Music</strong> in the room dock for tracks, Spotify and white noise. The browser may require a Play click before allowing sound. Room voice and background music have separate controls.</p> },
   { title: 'Does the Chrome extension also block phone or desktop apps?', answer: <p>The Chrome extension handles websites in Chrome. Desktop and Android protection need their respective companion apps and permissions. Visit <Link href="/blocker#install-shield">Distraction Shield setup</Link>, install the appropriate package, then select <strong>Check setup</strong>. Blocking rules apply during a protected session.</p> },
   { title: 'Apple says it cannot verify the Mac installer. What should I do?', answer: <p>The current Mac helper is unsigned. Review the download before approving it. If you trust it, follow the Mac approval steps under <Link href="/blocker#install-shield">Shield setup</Link> and Apple’s per-app <a href="https://support.apple.com/102445" target="_blank" rel="noreferrer">Open Anyway instructions</a>. Keep your Mac’s security protections enabled.</p> },

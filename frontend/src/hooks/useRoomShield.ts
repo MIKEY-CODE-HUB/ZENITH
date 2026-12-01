@@ -5,11 +5,11 @@ import { api } from '@/lib/api';
 
 const shieldErrors: Record<string, string> = {
   room_changed: 'Chrome could not match this tab to the focus room. Reconnect from the extension popup.',
-  session_inactive: 'A Quiet Place to Study did not confirm an active protected session. Retry Shield or start a new focus session.',
+  session_inactive: 'Zenith did not confirm an active protected session. Retry Shield or start a new focus session.',
   session_expired: 'This focus session expired. Start a new session to enable Shield.',
-  status_unreachable: 'The extension could not reach A Quiet Place to Study to verify this session. Check your connection, then retry.',
+  status_unreachable: 'The extension could not reach Zenith to verify this session. Check your connection, then retry.',
   rules_rejected: 'Chrome rejected the blocking rules. Check the extension’s Errors panel in chrome://extensions.',
-  extension_error: 'Chrome could not verify the focus tab. Reload this A Quiet Place to Study tab or reconnect through the extension popup.',
+  extension_error: 'Chrome could not verify the focus tab. Reload this Zenith tab or reconnect through the extension popup.',
   extension_reloaded: 'The extension was reloaded. Open its popup and select Reconnect current focus room.',
 };
 
@@ -106,7 +106,7 @@ export function useRoomShield(sessionId: string | null, enabled: boolean, deadli
       try {
         const blocker = await api.activateBlocker(sessionId, 'BLOCK', AbortSignal.timeout(10_000));
         if (cancelled || expired) return;
-        if (!blocker.success || !blocker.blockerToken) throw new Error('A Quiet Place to Study could not authorize the Shield.');
+        if (!blocker.success || !blocker.blockerToken) throw new Error('Zenith could not authorize the Shield.');
         if (onAndroid) {
           const url = new URL(origin);
           const params = new URLSearchParams({
@@ -130,7 +130,7 @@ export function useRoomShield(sessionId: string | null, enabled: boolean, deadli
           window.postMessage(message, origin);
         }
       } catch (error) {
-        if (!cancelled && !expired) setState({ status: 'unavailable', message: error instanceof Error ? error.message : 'A Quiet Place to Study could not authorize the Shield.' });
+        if (!cancelled && !expired) setState({ status: 'unavailable', message: error instanceof Error ? error.message : 'Zenith could not authorize the Shield.' });
       }
     })();
 

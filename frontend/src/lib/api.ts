@@ -20,7 +20,7 @@ export class ApiError extends Error {
 }
 
 export class ApiConnectionError extends Error {
-  constructor(message = 'Could not connect to A Quiet Place to Study. Check your connection and try again.') {
+  constructor(message = 'Could not connect to Zenith. Check your connection and try again.') {
     super(message);
     this.name = 'ApiConnectionError';
   }
@@ -64,7 +64,7 @@ class ApiClient {
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === 'TimeoutError') {
-        throw new ApiConnectionError('A Quiet Place to Study took too long to respond. Try again.');
+        throw new ApiConnectionError('Zenith took too long to respond. Try again.');
       }
       if (!(error instanceof TypeError)) throw error;
       throw new ApiConnectionError();
@@ -81,9 +81,9 @@ class ApiClient {
         data = JSON.parse(text);
       } catch {
         if (response.status === 404) {
-          throw new Error('We couldn’t open that part of A Quiet Place to Study. Try refreshing the page.');
+          throw new Error('We couldn’t open that part of Zenith. Try refreshing the page.');
         } else if (response.status === 502 || response.status === 503 || response.status === 504) {
-          throw new Error('A Quiet Place to Study is having trouble connecting. Give it a moment and try again.');
+          throw new Error('Zenith is having trouble connecting. Give it a moment and try again.');
         } else {
           throw new Error(`Something went wrong (${response.status}). Check your connection and try again.`);
         }

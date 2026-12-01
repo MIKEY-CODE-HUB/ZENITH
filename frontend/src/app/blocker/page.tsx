@@ -100,7 +100,7 @@ export default function BlockerDashboardPage() {
           <section aria-labelledby="tier-1-heading" className="rounded-2xl border border-rose-400/25 bg-rose-950/20 p-5 sm:p-6">
             <p className="text-xs font-semibold uppercase tracking-wider text-rose-300">Tier 1</p>
             <h2 id="tier-1-heading" className="mt-1 text-xl font-semibold">Always blocked</h2>
-            <p className="mt-2 text-sm leading-relaxed text-zinc-300">Social media, streaming and games in A Quiet Place to Study’s built-in list are blocked during protected sessions.</p>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-300">Social media, streaming and games in Zenith’s built-in list are blocked during protected sessions.</p>
             <h3 className="mt-4 text-sm font-medium">Websites</h3>
             <p className="mt-1 text-sm leading-relaxed text-zinc-300">{ALWAYS_BLOCKED_DOMAINS.map(item => item.name).join(', ')}</p>
             <h3 className="mt-4 text-sm font-medium">Apps</h3>

@@ -25,7 +25,7 @@ export function Navbar() {
     return null;
   }
 
-  // Header Navbar: ONLY A Quiet Place to Study Logo, Home, Join Room, Leaderboard, Login
+  // Header Navbar: ONLY Zenith Logo, Home, Join Room, Leaderboard, Login
   const isHomeActive = pathname === '/dashboard';
   const isJoinRoomActive = pathname.startsWith('/rooms');
   const isLeaderboardActive = pathname.startsWith('/leaderboard');
