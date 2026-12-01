@@ -21,7 +21,7 @@
  *    - Graceful SIGINT/SIGTERM shutdown with zero lingering processes or locks.
  */
 
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
@@ -173,11 +173,13 @@ function getFrontmostApp() {
 function hideAppAndRefocusBrowser(appName) {
   if (process.platform !== 'darwin') return;
   try {
-    // 1. Hide the distracting application
-    execSync(`osascript -e 'tell application "System Events" to set visible of process "${appName}" to false'`, {
-      stdio: 'ignore',
-      timeout: 1000,
-    });
+    // 1. Hide the distracting application safely without shell interpolation
+    const safeAppName = String(appName).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    execFileSync(
+      'osascript',
+      ['-e', `tell application "System Events" to set visible of process "${safeAppName}" to false`],
+      { stdio: 'ignore', timeout: 1000 }
+    );
   } catch (e) {}
 
   try {

@@ -125,13 +125,20 @@ export async function verifyGoogleIdToken(idToken: string): Promise<VerifiedGoog
     if (tokenInfo.sub !== decodedPayload.sub) {
       throw new Error('Subject mismatch in Google tokeninfo verification');
     }
+    if (expectedAudience && tokenInfo.aud !== expectedAudience) {
+      throw new Error('Audience mismatch in Google tokeninfo verification');
+    }
+    const verifiedEmailFlag = tokenInfo.email_verified === 'true' || tokenInfo.email_verified === true;
+    if (!verifiedEmailFlag || !tokenInfo.email) {
+      throw new Error('Google account email is not verified in tokeninfo');
+    }
 
     return {
       googleId: tokenInfo.sub,
       email: tokenInfo.email.trim().toLowerCase(),
       name: tokenInfo.name || tokenInfo.email.split('@')[0],
       avatarUrl: tokenInfo.picture,
-      emailVerified: tokenInfo.email_verified === 'true' || tokenInfo.email_verified === true,
+      emailVerified: true,
     };
   } catch (err: any) {
     throw new Error(`Google ID token signature verification failed: ${err.message}`);
