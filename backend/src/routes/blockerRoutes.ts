@@ -9,9 +9,9 @@ import { generateToken } from '../utils/jwt.js';
 const router = Router();
 
 // 1. Generate Authenticated Pairing Token for Desktop Companion Daemon
-router.post('/pair-token', optionalAuthMiddleware, async (req: AuthenticatedRequest, res) => {
+router.post('/pair-token', authMiddleware, async (req: AuthenticatedRequest, res) => {
   try {
-    const targetUserId = req.user?.userId || (req.query.userId as string);
+    const targetUserId = req.user?.userId;
     if (!targetUserId) {
       return res.status(401).json({
         success: false,
@@ -49,13 +49,20 @@ router.post('/pair-token', optionalAuthMiddleware, async (req: AuthenticatedRequ
 router.get('/live-status', optionalAuthMiddleware, async (req: AuthenticatedRequest, res) => {
   try {
     const now = new Date();
-    const targetUserId = req.user?.userId || (req.query.userId as string);
+    const targetUserId = req.user?.userId;
 
-    // Auto-expire any stale active sessions whose planned time has passed
+    if (!targetUserId) {
+      return res.json({
+        active: false,
+        message: 'Authentication required for user-scoped active focus session',
+      });
+    }
+
+    // Auto-expire any stale active sessions for this user whose planned time has passed
     const activeSessions = await prisma.blockerSession.findMany({
       where: {
         status: 'ACTIVE',
-        ...(targetUserId ? { userId: targetUserId } : {}),
+        userId: targetUserId,
       },
       include: { focusSession: true },
     });
@@ -74,13 +81,6 @@ router.get('/live-status', optionalAuthMiddleware, async (req: AuthenticatedRequ
           });
         }
       }
-    }
-
-    if (!targetUserId) {
-      return res.json({
-        active: false,
-        message: 'Authentication required for user-scoped active focus session',
-      });
     }
 
     const activeSession = await prisma.blockerSession.findFirst({
@@ -133,10 +133,10 @@ router.get('/live-status', optionalAuthMiddleware, async (req: AuthenticatedRequ
 });
 
 // 3. Record desktop app distraction attempt (Multi-User Isolated)
-router.post('/desktop-attempt', optionalAuthMiddleware, async (req: AuthenticatedRequest, res) => {
+router.post('/desktop-attempt', authMiddleware, async (req: AuthenticatedRequest, res) => {
   try {
     const { sessionId, appName } = req.body;
-    const targetUserId = req.user?.userId || (req.query.userId as string);
+    const targetUserId = req.user?.userId;
 
     if (!targetUserId) {
       return res.status(401).json({
