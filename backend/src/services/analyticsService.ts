@@ -125,7 +125,7 @@ export class AnalyticsService {
     const dailyMap: Record<string, { focusedMinutes: number; distractedMinutes: number; scoreSum: number; count: number }> = {};
 
     for (const s of sessions) {
-      const dateStr = s.startTime.toISOString().split('T')[0];
+      const dateStr = formatLocalDateKey(new Date(s.startTime));
       if (!dailyMap[dateStr]) {
         dailyMap[dateStr] = { focusedMinutes: 0, distractedMinutes: 0, scoreSum: 0, count: 0 };
       }
@@ -281,7 +281,7 @@ export class AnalyticsService {
     const uniqueDates = Array.from(new Set(
       allCompletedSessions
         .filter(s => s.focusedDuration >= 300)
-        .map(s => s.startTime.toISOString().split('T')[0])
+        .map(s => formatLocalDateKey(new Date(s.startTime)))
     )).sort();
 
     let longestStreak = 0;
@@ -399,7 +399,7 @@ export class AnalyticsService {
       if (s.focusedDuration > longestSessionSeconds) {
         longestSessionSeconds = s.focusedDuration;
       }
-      const d = s.startTime.toISOString().split('T')[0];
+      const d = formatLocalDateKey(new Date(s.startTime));
       dailyMap[d] = (dailyMap[d] || 0) + s.focusedDuration;
     }
 
