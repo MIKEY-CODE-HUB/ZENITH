@@ -390,7 +390,10 @@ class ApiClient {
     return this.request<{
       active: boolean;
       sessionId?: string;
+      userId?: string;
+      activityType?: string;
       mode?: string;
+      startedAt?: string;
       allowedWebsites?: string[];
       blockedWebsites?: string[];
       allowedApps?: string[];
