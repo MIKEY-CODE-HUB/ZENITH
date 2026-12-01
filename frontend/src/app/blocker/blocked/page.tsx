@@ -4,7 +4,6 @@ import React, { useEffect, useState, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { ShieldCheck, ArrowLeft, Lock, Clock, Flame, Sparkles, Disc, Radio } from 'lucide-react';
 import { formatSeconds } from '@/lib/utils';
-import { api } from '@/lib/api';
 
 function BlockedContent() {
   const searchParams = useSearchParams();
@@ -40,21 +39,27 @@ function BlockedContent() {
 
     async function checkStatus() {
       try {
-        const data = await api.getBlockerLiveStatus().catch(() => null);
-        if (data && data.active) {
-          setActiveSession(data);
-          if (data.startedAt) {
-            const start = new Date(data.startedAt).getTime();
-            const now = Date.now();
-            setElapsedSeconds(Math.max(0, Math.floor((now - start) / 1000)));
+        const res = await fetch('/api/blocker/live-status').catch(() => null);
+        if (res && res.ok) {
+          const data = await res.json();
+          if (data.active) {
+            setActiveSession(data);
+            if (data.startedAt) {
+              const start = new Date(data.startedAt).getTime();
+              const now = Date.now();
+              setElapsedSeconds(Math.max(0, Math.floor((now - start) / 1000)));
+            }
           }
         }
       } catch (e) {}
 
       try {
-        const s = await api.getBlockerStatistics().catch(() => null);
-        if (s && s.success && s.stats) {
-          setAttemptCount(s.stats.attemptsToday || 1);
+        const statsRes = await fetch('/api/blocker/statistics').catch(() => null);
+        if (statsRes && statsRes.ok) {
+          const s = await statsRes.json();
+          if (s.success && s.stats) {
+            setAttemptCount(s.stats.attemptsToday || 1);
+          }
         }
       } catch (e) {}
     }

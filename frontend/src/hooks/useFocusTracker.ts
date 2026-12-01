@@ -63,8 +63,6 @@ export function useFocusTracker({
   const lastActivityTimeRef = useRef<number>(Date.now());
   const distractionStartTimeRef = useRef<number | null>(null);
   const currentStatusRef = useRef<FocusStatus>('FOCUSED');
-  const isFrozenRef = useRef<boolean>(false);
-  const lastTriggerTimeRef = useRef<number>(0);
   const eventsQueueRef = useRef<FocusEvent[]>([]);
 
   const updateStatus = useCallback(
@@ -78,22 +76,8 @@ export function useFocusTracker({
     [onStatusChange]
   );
 
-  // Trigger Instant Focus Broken State (deduplicated across simultaneous blur + visibilitychange)
+  // Trigger Instant Focus Broken State
   const triggerFocusBroken = useCallback((reason?: string) => {
-    const now = Date.now();
-    if (isFrozenRef.current || now - lastTriggerTimeRef.current < 500) {
-      return;
-    }
-
-    lastTriggerTimeRef.current = now;
-    isFrozenRef.current = true;
-    if (!distractionStartTimeRef.current) {
-      distractionStartTimeRef.current = now;
-    }
-    if (onDistractionStart) {
-      onDistractionStart();
-    }
-
     updateStatus('DISTRACTED');
     setTabSwitchCount((prev) => prev + 1);
     setWarningCount((prev) => prev + 1);
@@ -116,27 +100,20 @@ export function useFocusTracker({
         action: 'BLOCKED',
       }).catch(() => {});
     }
-  }, [updateStatus, sessionId, onDistractionStart]);
+  }, [updateStatus, sessionId]);
 
-  // Tab visibility, user activity, and Extension message handlers
+  // Tab visibility and Extension message handlers
   useEffect(() => {
     if (!isActiveSession) return;
 
-    const handleUserActivity = () => {
-      lastActivityTimeRef.current = Date.now();
-      if (!isFrozenRef.current && currentStatusRef.current === 'IDLE') {
-        updateStatus('FOCUSED');
-      }
-    };
-
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
+        distractionStartTimeRef.current = Date.now();
         triggerFocusBroken('Left ZENITH focus tab.');
-      } else if (distractionStartTimeRef.current) {
-        const durationSec = Math.max(0, Math.round((Date.now() - distractionStartTimeRef.current) / 1000));
-        setLastDistractionDuration(durationSec);
-        if (onDistractionEnd) onDistractionEnd(durationSec);
-        distractionStartTimeRef.current = null;
+      } else {
+        if (distractionStartTimeRef.current) {
+          distractionStartTimeRef.current = null;
+        }
       }
     };
 
@@ -154,21 +131,13 @@ export function useFocusTracker({
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('blur', handleWindowBlur);
     window.addEventListener('message', handleExtensionMessage);
-    window.addEventListener('mousemove', handleUserActivity, { passive: true });
-    window.addEventListener('mousedown', handleUserActivity, { passive: true });
-    window.addEventListener('keydown', handleUserActivity);
-    window.addEventListener('touchstart', handleUserActivity, { passive: true });
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('blur', handleWindowBlur);
       window.removeEventListener('message', handleExtensionMessage);
-      window.removeEventListener('mousemove', handleUserActivity);
-      window.removeEventListener('mousedown', handleUserActivity);
-      window.removeEventListener('keydown', handleUserActivity);
-      window.removeEventListener('touchstart', handleUserActivity);
     };
-  }, [isActiveSession, triggerFocusBroken, updateStatus, onDistractionEnd]);
+  }, [isActiveSession, triggerFocusBroken]);
 
   // Main 1-second clock loop
   useEffect(() => {
@@ -176,14 +145,6 @@ export function useFocusTracker({
 
     const interval = setInterval(() => {
       const current = currentStatusRef.current;
-      const idleMs = Date.now() - lastActivityTimeRef.current;
-
-      if (current === 'FOCUSED' && !isFrozenRef.current && idleMs >= idleThresholdSeconds * 1000) {
-        updateStatus('IDLE');
-        setIdleSeconds((prev) => prev + 1);
-        return;
-      }
-
       if (current === 'FOCUSED' && !isFrozen) {
         setFocusedSeconds((prev) => {
           const next = prev + 1;
@@ -203,20 +164,13 @@ export function useFocusTracker({
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isActiveSession, isFrozen, idleThresholdSeconds, updateStatus]);
+  }, [isActiveSession, isFrozen]);
 
-  const returnToRoom = useCallback(() => {
-    if (distractionStartTimeRef.current) {
-      const durationSec = Math.max(0, Math.round((Date.now() - distractionStartTimeRef.current) / 1000));
-      setLastDistractionDuration(durationSec);
-      if (onDistractionEnd) onDistractionEnd(durationSec);
-      distractionStartTimeRef.current = null;
-    }
-    isFrozenRef.current = false;
+  const returnToRoom = () => {
     setIsFrozen(false);
     lastActivityTimeRef.current = Date.now();
     updateStatus('FOCUSED');
-  }, [updateStatus, onDistractionEnd]);
+  };
 
   return {
     focusStatus,

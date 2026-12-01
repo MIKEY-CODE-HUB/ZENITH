@@ -312,10 +312,9 @@ export function setupRoomHandlers(io: SocketIOServer, socket: Socket) {
   }) => {
     try {
       const { roomId, reporterId, accusedId, reason, details } = data;
-      const effectiveReporterId = (socket as any).user?.userId || reporterId;
       const incident = await ModerationService.createIncident({
         roomId,
-        reporterId: effectiveReporterId,
+        reporterId,
         accusedId,
         reason,
         details,
@@ -348,10 +347,9 @@ export function setupRoomHandlers(io: SocketIOServer, socket: Socket) {
   }) => {
     try {
       const { incidentId, voterId, decision } = data;
-      const effectiveVoterId = (socket as any).user?.userId || voterId;
       const resolution = await ModerationService.castVote({
         incidentId,
-        voterId: effectiveVoterId,
+        voterId,
         decision,
       });
 

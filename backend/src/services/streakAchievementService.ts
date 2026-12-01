@@ -76,11 +76,6 @@ export class StreakAchievementService {
     const totalFocusedSeconds = completedSessions.reduce((acc, s) => acc + s.focusedDuration, 0);
     const maxScore = completedSessions.reduce((max, s) => Math.max(max, s.focusScore), 0);
     const hasDeepWork = completedSessions.some((s) => s.plannedDuration >= 90 && s.focusScore >= 85);
-    const sessionBlockAttemptsCount = completedSessions.reduce((acc, s) => acc + (s.blockAttemptCount || 0), 0);
-    const dbBlockAttemptsCount = prisma.blockAttempt?.count
-      ? await prisma.blockAttempt.count({ where: { userId } })
-      : 0;
-    const totalBlockAttempts = Math.max(dbBlockAttemptsCount, sessionBlockAttemptsCount);
 
     const streak = await this.calculateStreak(userId);
 
@@ -97,7 +92,6 @@ export class StreakAchievementService {
       if (ach.code === 'SEVEN_DAY_STREAK' && streak >= 7) qualify = true;
       if (ach.code === 'FOCUS_MASTER' && maxScore >= 90) qualify = true;
       if (ach.code === 'DEEP_WORK' && hasDeepWork) qualify = true;
-      if (ach.code === 'BLOCKER_SHIELD' && totalBlockAttempts >= (ach.requirementCount || 20)) qualify = true;
       if (ach.code === 'TEN_HOURS' && totalFocusedSeconds >= 36000) qualify = true;
       if (ach.code === 'CONSISTENCY_KING' && uniqueDays >= 30) qualify = true;
 

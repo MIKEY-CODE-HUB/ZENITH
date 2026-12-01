@@ -32,18 +32,7 @@ export class UserController {
       const bestScore = user.focusSessions.reduce((max, s) => Math.max(max, s.focusScore), 0);
       const longestSessionSeconds = user.focusSessions.reduce((max, s) => Math.max(max, s.focusedDuration), 0);
 
-      const {
-        passwordHash: _passwordHash,
-        otpCode: _otpCode,
-        otpExpiresAt: _otpExpiresAt,
-        otpAttempts: _otpAttempts,
-        otpCooldownUntil: _otpCooldownUntil,
-        resetToken: _resetToken,
-        resetTokenExpiry: _resetTokenExpiry,
-        verificationToken: _verificationToken,
-        verificationTokenExpiry: _verificationTokenExpiry,
-        ...safeUser
-      } = user;
+      const { passwordHash: _, ...safeUser } = user;
 
       res.json({
         success: true,
@@ -99,21 +88,11 @@ export class UserController {
         }
       }
 
-      const parseBoundedInt = (value: unknown, min: number): number | undefined => {
-        if (value === undefined) return undefined;
-        const parsed = Number.parseInt(String(value), 10);
-        if (!Number.isFinite(parsed)) return undefined;
-        return Math.max(min, parsed);
-      };
-
-      const safeIdleThreshold = parseBoundedInt(idleThresholdSeconds, 5);
-      const safeWarningThreshold = parseBoundedInt(warningThresholdSeconds, 1);
-
       const settings = await prisma.userSettings.upsert({
         where: { userId },
         update: {
-          idleThresholdSeconds: safeIdleThreshold,
-          warningThresholdSeconds: safeWarningThreshold,
+          idleThresholdSeconds: idleThresholdSeconds !== undefined ? parseInt(idleThresholdSeconds, 10) : undefined,
+          warningThresholdSeconds: warningThresholdSeconds !== undefined ? parseInt(warningThresholdSeconds, 10) : undefined,
           autoStartTimer: autoStartTimer !== undefined ? Boolean(autoStartTimer) : undefined,
           cameraVisibility: cameraVisibility || undefined,
           activityVisibility: activityVisibility || undefined,
@@ -128,8 +107,8 @@ export class UserController {
         },
         create: {
           userId,
-          idleThresholdSeconds: safeIdleThreshold ?? 60,
-          warningThresholdSeconds: safeWarningThreshold ?? 10,
+          idleThresholdSeconds: idleThresholdSeconds || 60,
+          warningThresholdSeconds: warningThresholdSeconds || 10,
           autoStartTimer: autoStartTimer || false,
           cameraVisibility: cameraVisibility || 'Participants',
           activityVisibility: activityVisibility || 'Room',

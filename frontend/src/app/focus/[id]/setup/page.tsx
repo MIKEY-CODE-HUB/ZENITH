@@ -76,7 +76,6 @@ export default function PreSessionSetupPage() {
               {
                 type: 'ZENITH_BLOCKER_ACTIVATE',
                 focusSessionId: sessionId,
-                blockerToken: blockerRes.blockerToken,
                 mode: 'STRICT',
                 config: blockerRes.config,
               },

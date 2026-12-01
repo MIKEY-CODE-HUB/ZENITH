@@ -96,17 +96,15 @@ export default function SessionSummaryPage() {
     totalPenalty: session.penaltyScore,
     finalScore: session.focusScore,
     grade:
-      session.focusScore >= 95
+      session.focusScore >= 90
         ? 'A+'
-        : session.focusScore >= 85
+        : session.focusScore >= 80
         ? 'A'
-        : session.focusScore >= 75
+        : session.focusScore >= 70
         ? 'B'
-        : session.focusScore >= 60
+        : session.focusScore >= 55
         ? 'C'
-        : session.focusScore >= 40
-        ? 'D'
-        : 'F',
+        : 'D',
     focusRate: Math.round(
       (session.focusedDuration /
         Math.max(1, session.focusedDuration + session.distractedDuration + session.idleDuration)) *

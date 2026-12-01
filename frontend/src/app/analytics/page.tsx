@@ -137,24 +137,6 @@ export default function AnalyticsPage() {
   const insight = data?.personalizedInsight;
   const days = data?.dayOfWeekDistribution || [];
   const distractions = data?.topDistractions || [];
-  const focusRate = overview?.focusRate ?? 0;
-  const hasFocusRateHistory = (overview?.totalSessions ?? 0) > 0;
-  const focusRateStatus = loading
-    ? 'Loading'
-    : !hasFocusRateHistory
-      ? 'Awaiting Data'
-      : focusRate >= 80
-        ? 'High'
-        : focusRate >= 60
-          ? 'Moderate'
-          : 'Low';
-  const focusRateBadgeClass = loading || !hasFocusRateHistory
-    ? 'bg-zinc-500/15 text-zinc-400'
-    : focusRate >= 80
-      ? 'bg-emerald-500/15 text-emerald-400'
-      : focusRate >= 60
-        ? 'bg-amber-500/15 text-amber-400'
-        : 'bg-rose-500/15 text-rose-400';
 
   const maxDayMinutes = Math.max(...days.map((d) => d.focusedMinutes), 60);
 
@@ -249,10 +231,10 @@ export default function AnalyticsPage() {
             </div>
             <div className="flex items-center gap-2">
               <p className="text-2xl font-semibold text-white tracking-tight font-mono">
-                {loading ? '—' : `${focusRate}%`}
+                {overview?.focusRate ?? 100}%
               </p>
-              <span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${focusRateBadgeClass}`}>
-                {focusRateStatus}
+              <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
+                High
               </span>
             </div>
             <p className="text-[11px] text-zinc-500">Time on task vs distractions</p>

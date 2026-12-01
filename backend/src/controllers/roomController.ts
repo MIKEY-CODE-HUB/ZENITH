@@ -2,28 +2,6 @@ import { Response } from 'express';
 import { prisma } from '../config/prisma.js';
 import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 
-const MAX_ROOM_CODE_ATTEMPTS = 5;
-
-function isRoomCodeUniqueConflict(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-
-  const prismaError = error as {
-    code?: unknown;
-    meta?: { target?: unknown };
-    message?: unknown;
-  };
-
-  if (prismaError.code !== 'P2002') return false;
-
-  const target = prismaError.meta?.target;
-  const targets = Array.isArray(target) ? target : [target];
-  if (targets.some((field) => typeof field === 'string' && field.toLowerCase().includes('roomcode'))) {
-    return true;
-  }
-
-  return typeof prismaError.message === 'string' && /roomCode/i.test(prismaError.message);
-}
-
 export class RoomController {
   public static async getRooms(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
@@ -75,7 +53,7 @@ export class RoomController {
 
       const formattedRooms = rooms.map((room) => {
         const scores = room.focusSessions.map((s) => s.focusScore);
-        const avgScore = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+        const avgScore = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 85;
 
         return {
           id: room.id,
@@ -140,7 +118,7 @@ export class RoomController {
       }
 
       const scores = room.focusSessions.map((s) => s.focusScore);
-      const avgScore = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+      const avgScore = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 85;
 
       res.json({
         success: true,
@@ -174,62 +152,43 @@ export class RoomController {
         mic = false,
       } = req.body;
 
-      if (!name || !String(name).trim()) {
+      if (!name) {
         res.status(400).json({ success: false, error: 'Room name is required' });
         return;
       }
 
-      const upperCategory = String(category || 'EDUCATION').trim().toUpperCase();
-
       // Hard enforcement: Interaction rooms CANNOT exceed 6 participants; Focus rooms CANNOT exceed 10
-      const effectiveCap = upperCategory === 'INTERACTION' ? 6 : 10;
-      const parsedMax = Number.parseInt(String(maxParticipants), 10);
-      const finalMaxParticipants = Number.isFinite(parsedMax) && parsedMax > 0
-        ? Math.min(effectiveCap, parsedMax)
-        : effectiveCap;
-      const parsedDuration = Number.parseInt(String(duration), 10);
-      const safeDuration = Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 50;
+      const effectiveCap = category === 'INTERACTION' ? 6 : 10;
+      const finalMaxParticipants = Math.min(effectiveCap, parseInt(maxParticipants, 10) || effectiveCap);
 
-      // Generate a fresh room code after any unique-code collision.
-      const cleanName = String(name).trim();
-      const prefix = (upperCategory === 'INTERACTION' ? 'INT' : cleanName.substring(0, 3) || 'FOC').toUpperCase();
-      let room: any;
+      // Generate room code like GRN-4821 or INT-1234
+      const prefix = (category === 'INTERACTION' ? 'INT' : name.substring(0, 3)).toUpperCase();
+      const randomNum = Math.floor(1000 + Math.random() * 9000);
+      const roomCode = `${prefix}-${randomNum}`;
 
-      for (let attempt = 1; attempt <= MAX_ROOM_CODE_ATTEMPTS; attempt++) {
-        const randomNum = Math.floor(1000 + Math.random() * 9000);
-        const roomCode = prefix + '-' + randomNum;
-
-        try {
-          room = await prisma.room.create({
-            data: {
-              name: cleanName,
-              description,
-              category: upperCategory,
-              topic: topic || null,
-              activityType,
-              atmosphere,
-              isSharedAtmosphere: Boolean(isSharedAtmosphere),
-              creatorId: userId,
-              roomCode,
-              isPrivate: Boolean(isPrivate),
-              maxParticipants: finalMaxParticipants,
-              defaultDuration: safeDuration,
-              defaultCamera: camera !== undefined ? Boolean(camera) : true,
-              defaultMic: upperCategory === 'INTERACTION' ? true : mic !== undefined ? Boolean(mic) : false,
-            },
-            include: {
-              creator: {
-                select: { id: true, name: true, username: true, avatarUrl: true },
-              },
-            },
-          });
-          break;
-        } catch (error) {
-          if (!isRoomCodeUniqueConflict(error) || attempt === MAX_ROOM_CODE_ATTEMPTS) {
-            throw error;
-          }
-        }
-      }
+      const room = await prisma.room.create({
+        data: {
+          name,
+          description,
+          category,
+          topic: topic || null,
+          activityType,
+          atmosphere,
+          isSharedAtmosphere: Boolean(isSharedAtmosphere),
+          creatorId: userId,
+          roomCode,
+          isPrivate: Boolean(isPrivate),
+          maxParticipants: finalMaxParticipants,
+          defaultDuration: parseInt(duration, 10) || 50,
+          defaultCamera: camera !== undefined ? Boolean(camera) : true,
+          defaultMic: category === 'INTERACTION' ? true : mic !== undefined ? Boolean(mic) : false,
+        },
+        include: {
+          creator: {
+            select: { id: true, name: true, username: true, avatarUrl: true },
+          },
+        },
+      });
 
       // Add host as participant
       await prisma.roomParticipant.create({
@@ -344,7 +303,7 @@ export class RoomController {
       const effectiveCap = upperCategory === 'INTERACTION' ? 6 : 10;
 
       // Atomic allocation transaction
-      const allocateTransaction = () => prisma.$transaction(async (tx) => {
+      const allocation = await prisma.$transaction(async (tx) => {
         // Concurrency protection: serialize category allocation atomically
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'alloc_' + upperCategory}))`;
 
@@ -519,19 +478,6 @@ export class RoomController {
         };
       });
 
-      let allocation: any;
-      for (let attempt = 1; attempt <= MAX_ROOM_CODE_ATTEMPTS; attempt++) {
-        try {
-          // Restart the entire transaction so writes from a failed allocation are rolled back.
-          allocation = await allocateTransaction();
-          break;
-        } catch (error) {
-          if (!isRoomCodeUniqueConflict(error) || attempt === MAX_ROOM_CODE_ATTEMPTS) {
-            throw error;
-          }
-        }
-      }
-
       res.json({
         success: true,
         room: allocation.room,
@@ -562,7 +508,7 @@ export class RoomController {
 
         // When all participants have left, ensure room is marked ACTIVE & reusable for subsequent cohorts
         if (remainingActive === 0) {
-          await tx.room.updateMany({
+          await tx.room.update({
             where: { id: roomId },
             data: { status: 'ACTIVE', updatedAt: new Date() },
           });

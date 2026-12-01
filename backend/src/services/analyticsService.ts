@@ -1,12 +1,5 @@
 import { prisma } from '../config/prisma.js';
 
-function formatLocalDateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 export class AnalyticsService {
   /**
    * Daily focus summary
@@ -46,7 +39,7 @@ export class AnalyticsService {
       .reduce((acc, s) => acc + s.focusedDuration, 0);
 
     return {
-      date: formatLocalDateKey(today),
+      date: today.toISOString().split('T')[0],
       sessionsCount: sessionsToday.length,
       totalFocusedSeconds,
       totalDistractedSeconds,
@@ -77,7 +70,7 @@ export class AnalyticsService {
       nextD.setDate(d.getDate() + 1);
 
       const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
-      const dateStr = formatLocalDateKey(d);
+      const dateStr = d.toISOString().split('T')[0];
 
       const sessions = await prisma.focusSession.findMany({
         where: {
@@ -125,7 +118,7 @@ export class AnalyticsService {
     const dailyMap: Record<string, { focusedMinutes: number; distractedMinutes: number; scoreSum: number; count: number }> = {};
 
     for (const s of sessions) {
-      const dateStr = formatLocalDateKey(new Date(s.startTime));
+      const dateStr = s.startTime.toISOString().split('T')[0];
       if (!dailyMap[dateStr]) {
         dailyMap[dateStr] = { focusedMinutes: 0, distractedMinutes: 0, scoreSum: 0, count: 0 };
       }
@@ -281,7 +274,7 @@ export class AnalyticsService {
     const uniqueDates = Array.from(new Set(
       allCompletedSessions
         .filter(s => s.focusedDuration >= 300)
-        .map(s => formatLocalDateKey(new Date(s.startTime)))
+        .map(s => s.startTime.toISOString().split('T')[0])
     )).sort();
 
     let longestStreak = 0;
@@ -399,7 +392,7 @@ export class AnalyticsService {
       if (s.focusedDuration > longestSessionSeconds) {
         longestSessionSeconds = s.focusedDuration;
       }
-      const d = formatLocalDateKey(new Date(s.startTime));
+      const d = s.startTime.toISOString().split('T')[0];
       dailyMap[d] = (dailyMap[d] || 0) + s.focusedDuration;
     }
 

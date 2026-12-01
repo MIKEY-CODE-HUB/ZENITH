@@ -33,23 +33,6 @@ export function useWebRTC({
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
-  const isMicOnRef = useRef<boolean>(enableMicDefault);
-  const isSpeakingRef = useRef<boolean>(false);
-  const socketRef = useRef<Socket | null>(socket);
-  const roomIdRef = useRef<string>(roomId);
-
-  useEffect(() => {
-    isMicOnRef.current = isMicOn;
-  }, [isMicOn]);
-
-  useEffect(() => {
-    isSpeakingRef.current = isSpeaking;
-  }, [isSpeaking]);
-
-  useEffect(() => {
-    socketRef.current = socket;
-    roomIdRef.current = roomId;
-  }, [socket, roomId]);
 
   // ICE Server configuration (Public STUN servers)
   const rtcConfig: RTCConfiguration = {
@@ -147,24 +130,22 @@ export function useWebRTC({
         const average = sum / bufferLength;
 
         // If mic is enabled and volume exceeds threshold
-        const currentlySpeaking = isMicOnRef.current && average > 18;
+        const currentlySpeaking = isMicOn && average > 18;
 
         if (currentlySpeaking) {
           speakingCounter = 6; // linger for smooth indicator
-          if (!isSpeakingRef.current) {
-            isSpeakingRef.current = true;
+          if (!isSpeaking) {
             setIsSpeaking(true);
-            if (socketRef.current) {
-              socketRef.current.emit('speaking_change', { roomId: roomIdRef.current, isSpeaking: true });
+            if (socket) {
+              socket.emit('speaking_change', { roomId, isSpeaking: true });
             }
           }
         } else if (speakingCounter > 0) {
           speakingCounter--;
-        } else if (isSpeakingRef.current) {
-          isSpeakingRef.current = false;
+        } else if (isSpeaking) {
           setIsSpeaking(false);
-          if (socketRef.current) {
-            socketRef.current.emit('speaking_change', { roomId: roomIdRef.current, isSpeaking: false });
+          if (socket) {
+            socket.emit('speaking_change', { roomId, isSpeaking: false });
           }
         }
 
@@ -176,44 +157,6 @@ export function useWebRTC({
       console.warn('Audio analyser setup failed:', e);
     }
   };
-
-  // 2b. Upgrade existing stream with audio track when allowVoice flips to true asynchronously
-  useEffect(() => {
-    if (!allowVoice || !localStream) return;
-    if (localStream.getAudioTracks().length > 0) return;
-
-    let cancelled = false;
-    async function attachVoiceTrack() {
-      try {
-        const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        if (cancelled) {
-          audioStream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        const audioTracks = audioStream.getAudioTracks();
-        audioTracks.forEach((track) => {
-          track.enabled = enableMicDefault;
-          localStream!.addTrack(track);
-          peerConnections.current.forEach((pc) => {
-            try {
-              pc.addTrack(track, localStream!);
-            } catch (e) {}
-          });
-        });
-        setIsMicOn(enableMicDefault);
-        if (!audioContextRef.current) {
-          setupAudioAnalyser(localStream!);
-        }
-      } catch (err: any) {
-        console.warn('WebRTC voice track upgrade denied:', err);
-      }
-    }
-
-    attachVoiceTrack();
-    return () => {
-      cancelled = true;
-    };
-  }, [allowVoice, localStream, enableMicDefault]);
 
   // 3. Keep peer connections updated with local tracks when localStream updates
   useEffect(() => {

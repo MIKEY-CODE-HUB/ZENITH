@@ -5,15 +5,6 @@ import { FocusScoringService } from '../services/focusScoringService.js';
 import { StreakAchievementService } from '../services/streakAchievementService.js';
 import { PointService } from '../services/pointService.js';
 
-const DEFAULT_HISTORY_PAGE = 1;
-const DEFAULT_HISTORY_LIMIT = 10;
-const MAX_HISTORY_LIMIT = 100;
-
-function toNonNegativeNumber(value: unknown): number {
-  const num = Number(value);
-  return Number.isFinite(num) && num > 0 ? num : 0;
-}
-
 export class SessionController {
   public static async startSession(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
@@ -26,21 +17,6 @@ export class SessionController {
         atmosphere = 'Rainy Window',
         plannedDuration = 50,
       } = req.body;
-
-      // Resolve either canonical Room.id or Room.roomCode so FK creation never fails on code URLs
-      let resolvedRoomId: string | null = null;
-      if (roomId) {
-        const room = await prisma.room.findFirst({
-          where: {
-            OR: [{ id: String(roomId) }, { roomCode: String(roomId).toUpperCase() }],
-          },
-          select: { id: true },
-        });
-        resolvedRoomId = room?.id || null;
-      }
-
-      const parsedDuration = Number.parseInt(String(plannedDuration), 10);
-      const safePlannedDuration = Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 50;
 
       // Abandon any previous orphan active session
       await prisma.focusSession.updateMany({
@@ -55,12 +31,12 @@ export class SessionController {
       const session = await prisma.focusSession.create({
         data: {
           userId,
-          roomId: resolvedRoomId,
+          roomId: roomId || null,
           category,
           activityType,
           specificActivity: specificActivity || activityType,
           atmosphere,
-          plannedDuration: safePlannedDuration,
+          plannedDuration: parseInt(plannedDuration, 10) || 50,
           status: 'ACTIVE',
           startTime: new Date(),
         },
@@ -165,36 +141,20 @@ export class SessionController {
         return;
       }
 
-      if (session.status !== 'ACTIVE') {
-        res.status(409).json({
-          success: false,
-          error: `Session cannot be completed because its status is ${session.status}.`,
-        });
-        return;
-      }
-
-      const safeFocusedDuration = Math.round(toNonNegativeNumber(focusedDuration));
-      const safeDistractedDuration = Math.round(toNonNegativeNumber(distractedDuration));
-      const safeIdleDuration = Math.round(toNonNegativeNumber(idleDuration));
-      const safeTabSwitchCount = Math.round(toNonNegativeNumber(tabSwitchCount));
-      const safeWarningCount = Math.round(toNonNegativeNumber(warningCount));
-      const safeBlockAttemptCount = Math.round(toNonNegativeNumber(blockAttemptCount));
-      const safeLongestFocusStreak = Math.round(toNonNegativeNumber(longestFocusStreak));
-
       // Count block attempts recorded in DB
       const dbBlockAttempts = await prisma.blockAttempt.count({
         where: { sessionId },
       });
-      const totalBlockAttempts = Math.max(dbBlockAttempts, safeBlockAttemptCount);
+      const totalBlockAttempts = Math.max(dbBlockAttempts, blockAttemptCount);
 
       // Server-side authoritative score calculation
       const scoreBreakdown = FocusScoringService.calculateScore({
         plannedDurationMinutes: session.plannedDuration,
-        focusedDurationSeconds: safeFocusedDuration,
-        distractedDurationSeconds: safeDistractedDuration,
-        idleDurationSeconds: safeIdleDuration,
-        tabSwitchCount: safeTabSwitchCount,
-        warningCount: safeWarningCount,
+        focusedDurationSeconds: focusedDuration,
+        distractedDurationSeconds: distractedDuration,
+        idleDurationSeconds: idleDuration,
+        tabSwitchCount,
+        warningCount,
         blockAttemptCount: totalBlockAttempts,
       });
 
@@ -202,7 +162,7 @@ export class SessionController {
       const pointReward = await PointService.awardSessionPoints(
         userId,
         sessionId,
-        safeFocusedDuration,
+        focusedDuration,
         scoreBreakdown.finalScore,
         session.category
       );
@@ -212,13 +172,13 @@ export class SessionController {
         data: {
           status: 'COMPLETED',
           endTime: new Date(),
-          focusedDuration: safeFocusedDuration,
-          distractedDuration: safeDistractedDuration,
-          idleDuration: safeIdleDuration,
-          tabSwitchCount: safeTabSwitchCount,
-          warningCount: safeWarningCount,
+          focusedDuration: Math.round(focusedDuration),
+          distractedDuration: Math.round(distractedDuration),
+          idleDuration: Math.round(idleDuration),
+          tabSwitchCount: Math.round(tabSwitchCount),
+          warningCount: Math.round(warningCount),
           blockAttemptCount: totalBlockAttempts,
-          longestFocusStreak: safeLongestFocusStreak,
+          longestFocusStreak: Math.round(longestFocusStreak),
           baseScore: scoreBreakdown.baseScore,
           penaltyScore: scoreBreakdown.totalPenalty,
           focusScore: scoreBreakdown.finalScore,
@@ -241,7 +201,7 @@ export class SessionController {
           userId,
           eventType: 'SESSION_END',
           startTime: new Date(),
-          duration: safeFocusedDuration,
+          duration: Math.round(focusedDuration),
           metadata: JSON.stringify({ ...scoreBreakdown, points: pointReward }),
         },
       });
@@ -293,16 +253,8 @@ export class SessionController {
       const userId = req.user!.userId;
       const { activity, page = '1', limit = '10' } = req.query;
 
-      const parsedPage = typeof page === 'string' ? Number.parseInt(page, 10) : Number.NaN;
-      const parsedLimit = typeof limit === 'string' ? Number.parseInt(limit, 10) : Number.NaN;
-      const requestedPage = Number.isSafeInteger(parsedPage) && parsedPage > 0
-        ? parsedPage
-        : DEFAULT_HISTORY_PAGE;
-      const limitNum = Number.isSafeInteger(parsedLimit) && parsedLimit > 0
-        ? Math.min(parsedLimit, MAX_HISTORY_LIMIT)
-        : DEFAULT_HISTORY_LIMIT;
-      const requestedSkip = (requestedPage - 1) * limitNum;
-      const pageNum = Number.isSafeInteger(requestedSkip) ? requestedPage : DEFAULT_HISTORY_PAGE;
+      const pageNum = parseInt(page as string, 10) || 1;
+      const limitNum = parseInt(limit as string, 10) || 10;
       const skip = (pageNum - 1) * limitNum;
 
       const where: any = { userId, status: 'COMPLETED' };

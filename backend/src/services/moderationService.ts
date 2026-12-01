@@ -1,4 +1,6 @@
-import { prisma } from '../config/prisma.js';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
 
 export interface CreateIncidentInput {
   roomId: string;
@@ -39,13 +41,11 @@ export class ModerationService {
       throw new Error('SELF_REPORT_FORBIDDEN: You cannot file a report against yourself.');
     }
 
-    // 2. Validate that room exists and load only ACTIVE participants
+    // 2. Validate that room exists
     const room = await prisma.room.findUnique({
       where: { id: roomId },
       include: {
-        participants: {
-          where: { status: 'ACTIVE' },
-        },
+        participants: true,
       },
     });
 
@@ -127,11 +127,6 @@ export class ModerationService {
     const { incidentId, voterId, decision } = input;
 
     return await prisma.$transaction(async (tx) => {
-      // Acquire transactional lock on incidentId to serialize concurrent vote counts
-      if (typeof (tx as any).$executeRaw === 'function') {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'mod_' + incidentId}))`;
-      }
-
       // 1. Retrieve incident with row lock
       const incident = await tx.moderationIncident.findUnique({
         where: { id: incidentId },

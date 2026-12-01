@@ -141,9 +141,6 @@ export default function RoomsPage() {
 
       const res = await api.allocateRoom({ category: targetCategory });
       if (res.success && res.room) {
-        if (targetCategory === 'INTERACTION') {
-          await api.authorizeInteraction(res.room.id);
-        }
         router.push(`/focus/${res.room.id}`);
       } else {
         setMatchmakeError('Matchmaking allocation failed. Please retry.');

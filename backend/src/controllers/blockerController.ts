@@ -30,14 +30,7 @@ export class BlockerController {
       const resource = await BlockerService.updateResource(userId, id, req.body);
       res.json({ success: true, resource });
     } catch (err: any) {
-      const status = err.message?.includes('Authentication required')
-        ? 401
-        : err.message?.includes('Unauthorized')
-        ? 403
-        : err.message?.includes('not found')
-        ? 404
-        : 400;
-      res.status(status).json({ success: false, error: err.message });
+      res.status(400).json({ success: false, error: err.message });
     }
   }
 
@@ -48,14 +41,7 @@ export class BlockerController {
       await BlockerService.deleteResource(userId, id);
       res.json({ success: true, message: 'Resource deleted' });
     } catch (err: any) {
-      const status = err.message?.includes('Authentication required')
-        ? 401
-        : err.message?.includes('Unauthorized')
-        ? 403
-        : err.message?.includes('not found')
-        ? 404
-        : 400;
-      res.status(status).json({ success: false, error: err.message });
+      res.status(400).json({ success: false, error: err.message });
     }
   }
 
