@@ -21,6 +21,7 @@ import pointRoutes from './routes/pointRoutes.js';
 import moderationRoutes from './routes/moderationRoutes.js';
 import focusGoalRoutes from './routes/focusGoalRoutes.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { securityHeadersMiddleware, createRateLimiter } from './middleware/securityMiddleware.js';
 import { initializeSocket } from './sockets/socketManager.js';
 import { removeExpiredPresence } from './sockets/roomSocketHandlers.js';
 import { validateJwtSecret } from './utils/jwt.js';
@@ -46,6 +47,7 @@ app.use((req, res, next) => {
 });
 
 // Global Middleware
+app.use(securityHeadersMiddleware);
 app.use(
   cors({
     origin: (origin, callback) => callback(null, isClientOriginAllowed(origin)),
@@ -53,6 +55,8 @@ app.use(
   })
 );
 app.use(express.json());
+
+const authRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 30 });
 
 // Health Check
 app.get('/api/health', (req, res) => {
@@ -73,7 +77,7 @@ app.get('/api/ready', async (_req, res) => {
 });
 
 // REST API Routes
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', authRateLimiter, authRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/analytics', analyticsRoutes);
