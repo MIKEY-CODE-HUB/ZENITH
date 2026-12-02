@@ -1,7 +1,18 @@
 import crypto from 'crypto';
 import { Request, Response, NextFunction } from 'express';
 
-const N8N_SECRET = process.env.N8N_WEBHOOK_SECRET || 'zenith-n8n-webhook-hmac-key-2026';
+const DEFAULT_DEV_N8N_SECRET = 'zenith-n8n-webhook-hmac-key-2026';
+const MAX_WEBHOOK_AGE_MS = 5 * 60 * 1000;
+
+export function getWebhookSecret(): string {
+  const secret = process.env.N8N_WEBHOOK_SECRET;
+  if (process.env.NODE_ENV === 'production') {
+    if (!secret || !secret.trim() || secret === DEFAULT_DEV_N8N_SECRET) {
+      throw new Error('FATAL: N8N_WEBHOOK_SECRET must be set to a strong non-default secret in production.');
+    }
+  }
+  return secret || DEFAULT_DEV_N8N_SECRET;
+}
 
 export interface ZenithWebhookPayload {
   eventId: string;
@@ -16,7 +27,7 @@ export class N8nWebhookService {
    * Compute HMAC SHA-256 signature for outgoing webhook payload.
    */
   public static generateSignature(payloadString: string): string {
-    return crypto.createHmac('sha256', N8N_SECRET).update(payloadString).digest('hex');
+    return crypto.createHmac('sha256', getWebhookSecret()).update(payloadString).digest('hex');
   }
 
   /**
@@ -80,8 +91,13 @@ export class N8nWebhookService {
       return;
     }
 
-    const payloadString = JSON.stringify(req.body);
-    const expectedSignature = N8nWebhookService.generateSignature(payloadString);
+    if (!/^[a-f0-9]{64}$/i.test(signature)) {
+      res.status(403).json({ error: 'Invalid HMAC signature format' });
+      return;
+    }
+
+    const rawBody = typeof (req as any).rawBody === 'string' ? (req as any).rawBody : JSON.stringify(req.body);
+    const expectedSignature = N8nWebhookService.generateSignature(rawBody);
 
     const sigBuf = Buffer.from(signature, 'hex');
     const expBuf = Buffer.from(expectedSignature, 'hex');
@@ -89,6 +105,14 @@ export class N8nWebhookService {
     if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
       res.status(403).json({ error: 'Invalid HMAC signature' });
       return;
+    }
+
+    if (req.body && typeof req.body.timestamp === 'string') {
+      const ts = Date.parse(req.body.timestamp);
+      if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > MAX_WEBHOOK_AGE_MS) {
+        res.status(403).json({ error: 'Expired or invalid webhook timestamp' });
+        return;
+      }
     }
 
     next();
