@@ -6,7 +6,7 @@ const router = Router();
 
 router.get('/', optionalAuthMiddleware, RoomController.getRooms);
 router.get('/:roomId/ice-servers', authMiddleware, RoomController.getIceServers);
-router.get('/:idOrCode', optionalAuthMiddleware, RoomController.getRoom);
+router.get('/:idOrCode', authMiddleware, RoomController.getRoom);
 router.post('/', authMiddleware, RoomController.createRoom);
 router.post('/host', authMiddleware, RoomController.createRoom);
 router.post('/join-by-code', authMiddleware, RoomController.joinRoom);
