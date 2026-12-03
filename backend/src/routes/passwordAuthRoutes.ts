@@ -10,29 +10,39 @@ const usernamePattern = /^[a-z0-9_]{3,24}$/;
 const hashPrefix = 'scrypt-v1';
 const keyLength = 64;
 const attemptWindow = 15 * 60 * 1000;
+export const MAX_ATTEMPT_BUCKETS = 10_000;
 const attemptBuckets = new Map<string, { count: number; expiresAt: number }>();
 let nextSweep = 0;
 let activeHashes = 0;
 const fallbackSalt = randomBytes(16);
 
-function takeAttempt(key: string, limit: number) {
+export function takeAttempt(
+  key: string,
+  limit: number,
+  buckets: Map<string, { count: number; expiresAt: number }> = attemptBuckets
+) {
   const now = Date.now();
   if (now >= nextSweep) {
-    for (const [entry, bucket] of attemptBuckets) {
-      if (bucket.expiresAt <= now) attemptBuckets.delete(entry);
+    for (const [entry, bucket] of buckets) {
+      if (bucket.expiresAt <= now) buckets.delete(entry);
     }
     nextSweep = now + 60_000;
   }
 
-  const existing = attemptBuckets.get(key);
+  const existing = buckets.get(key);
   if (existing && existing.expiresAt > now) {
     if (existing.count >= limit) return false;
     existing.count++;
     return true;
   }
 
-  if (attemptBuckets.size >= 10_000) return false;
-  attemptBuckets.set(key, { count: 1, expiresAt: now + attemptWindow });
+  if (buckets.size >= MAX_ATTEMPT_BUCKETS) {
+    const oldestKey = buckets.keys().next().value;
+    if (oldestKey !== undefined) {
+      buckets.delete(oldestKey);
+    }
+  }
+  buckets.set(key, { count: 1, expiresAt: now + attemptWindow });
   return true;
 }
 
@@ -69,6 +79,12 @@ router.post('/:action(register|login)', async (req, res) => {
   if (activeHashes >= 2) {
     res.setHeader('Retry-After', '2');
     res.status(429).json({ success: false, error: 'Sign-in is busy. Wait a moment and try again.' });
+    return;
+  }
+  const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
+  if (!takeAttempt(`ip:${req.params.action}:${clientIp}`, signup ? 20 : 40)) {
+    res.setHeader('Retry-After', String(attemptWindow / 1000));
+    res.status(429).json({ success: false, error: 'Too many authentication attempts from this network. Try again in 15 minutes.' });
     return;
   }
   if (!takeAttempt(`${req.params.action}:${username}`, signup ? 5 : 12)) {
